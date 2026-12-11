@@ -15,10 +15,11 @@
   <meta property="og:description" content="دعم كامل للظهر، البطن والحوض طيلة الحمل وبعد الولادة. توصيل مجاني والدفع عند الاستلام في جميع مدن المغرب.">
   <meta property="og:image" content="https://wassimcreator.github.io/confort-maman/assets/product.png">
 
-  <!-- Google Fonts: Cairo -->
+  <!-- Google Fonts: Cairo (non-blocking so mobile paints immediately) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Playfair+Display:wght@600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet"></noscript>
   <link rel="preload" as="image" href="./assets/product.png" fetchpriority="high">
 
   <!-- Meta Pixel (AL BARAKA Main Dataset: 1521469313162842) -->
@@ -79,11 +80,12 @@
     html {
       scroll-behavior: smooth;
       -webkit-text-size-adjust: 100%;
-      overflow-x: clip;
     }
 
     body {
       margin: 0;
+      width: 100%;
+      max-width: 100%;
       min-height: 100dvh;
       font-family: "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
       background-color: var(--blush-bg);
@@ -125,9 +127,17 @@
 
     .hp-field {
       position: absolute !important;
-      left: -9999px !important;
+      top: 0 !important;
+      inset-inline-start: 0 !important;
       width: 1px !important;
       height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      clip-path: inset(50%) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
       opacity: 0 !important;
       pointer-events: none !important;
     }
