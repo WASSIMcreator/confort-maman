@@ -22,11 +22,12 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet"></noscript>
   <link rel="preload" as="image" href="./assets/product.png" fetchpriority="high">
 
-  <!-- Meta Pixel (AL BARAKA Main Dataset: 1521469313162842) -->
+  <!-- Meta Pixel (AL BARAKA Main Dataset: 1521469313162842 — auto-disabled on ?test=1 to protect Meta algorithm) -->
   <script>
     (function () {
       var PIXEL_ID = '1521469313162842';
       if (!PIXEL_ID || PIXEL_ID === 'YOUR_META_PIXEL_ID') return;
+      if (/[?&]test=1\b/i.test(window.location.search || '')) return;
       !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
       n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
@@ -1963,6 +1964,10 @@
         submitBtn.classList.add('is-loading');
         submitBtnText.textContent = 'جاري تسجيل طلبك...';
 
+        const isTestMode =
+          /[?&]test=1\b/i.test(window.location.search || '') ||
+          /(^|\s)(test|تيست)(\s|$)/i.test(fullName);
+
         const payload = {
           product: 'confort_maman',
           id: orderId,
@@ -1976,9 +1981,10 @@
           pack: pack.label,
           price: pack.price,
           size_note: SIZE_NOTE,
-          src: getUtmSummary(),
-          fbp: getCookie('_fbp'),
-          fbc: getCookie('_fbc'),
+          src: isTestMode ? 'test' : getUtmSummary(),
+          is_test: isTestMode,
+          fbp: isTestMode ? '' : getCookie('_fbp'),
+          fbc: isTestMode ? '' : getCookie('_fbc'),
           source_url: window.location.href,
           event_source_url: window.location.href,
           user_agent: navigator.userAgent
@@ -2038,8 +2044,8 @@
           return;
         }
 
-        // 3) Fire deduplicated Meta Pixel Lead event safely (only after verified delivery)
-        if (typeof window.fbq === 'function') {
+        // 3) Fire deduplicated Meta Pixel Lead event safely (skipped on test orders to keep Meta algorithm clean)
+        if (!isTestMode && typeof window.fbq === 'function') {
           try {
             window.fbq('track', 'Lead', {
               content_ids: ['confort-maman-belt-3in1'],
