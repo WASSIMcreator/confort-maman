@@ -1580,6 +1580,27 @@
         } catch (_) { return ''; }
       };
 
+      // Capture fbclid early so Instagram/Facebook in-app browsers never lose CAPI attribution
+      try {
+        const spInit = new URLSearchParams(window.location.search);
+        const fbclidInit = spInit.get('fbclid');
+        if (fbclidInit) {
+          storage.set('_cm_fbc', 'fb.1.' + Date.now() + '.' + fbclidInit);
+        }
+      } catch (_) {}
+
+      const getFbpValue = () => {
+        const c = getCookie('_fbp');
+        if (c) { storage.set('_cm_fbp', c); return c; }
+        return storage.get('_cm_fbp') || '';
+      };
+
+      const getFbcValue = () => {
+        const c = getCookie('_fbc');
+        if (c) { storage.set('_cm_fbc', c); return c; }
+        return storage.get('_cm_fbc') || '';
+      };
+
       const getUtmSummary = () => {
         try {
           const sp = new URLSearchParams(window.location.search);
@@ -1968,11 +1989,15 @@
           /[?&]test=1\b/i.test(window.location.search || '') ||
           /(^|\s)(test|تيست)(\s|$)/i.test(fullName);
 
+        const leadEventId = 'lead_' + orderId;
+        const purchaseEventId = 'pur_' + orderId;
+
         const payload = {
           product: 'confort_maman',
           id: orderId,
           order_id: orderId,
-          event_id: orderId,
+          event_id: leadEventId,
+          purchase_event_id: purchaseEventId,
           timestamp: new Date().toISOString(),
           full_name: fullName,
           phone: phoneParsed.local,
@@ -1983,8 +2008,8 @@
           size_note: SIZE_NOTE,
           src: isTestMode ? 'test' : getUtmSummary(),
           is_test: isTestMode,
-          fbp: isTestMode ? '' : getCookie('_fbp'),
-          fbc: isTestMode ? '' : getCookie('_fbc'),
+          fbp: isTestMode ? '' : getFbpValue(),
+          fbc: isTestMode ? '' : getFbcValue(),
           source_url: window.location.href,
           event_source_url: window.location.href,
           user_agent: navigator.userAgent
@@ -2044,7 +2069,7 @@
           return;
         }
 
-        // 3) Fire deduplicated Meta Pixel Lead event safely (skipped on test orders to keep Meta algorithm clean)
+        // 3) Fire deduplicated Meta Pixel Lead + instant Purchase (matched with server CAPI via leadEventId & purchaseEventId)
         if (!isTestMode && typeof window.fbq === 'function') {
           try {
             window.fbq('track', 'Lead', {
@@ -2052,9 +2077,18 @@
               content_name: 'Confort Maman 3-in-1 Maternity Support Belt',
               content_type: 'product',
               num_items: pack.qty,
-              value: pack.price,
+              value: Number(pack.price),
               currency: 'MAD'
-            }, { eventID: orderId });
+            }, { eventID: leadEventId });
+
+            window.fbq('track', 'Purchase', {
+              content_ids: ['confort-maman-belt-3in1'],
+              content_name: 'Confort Maman 3-in-1 Maternity Support Belt',
+              content_type: 'product',
+              num_items: pack.qty,
+              value: Number(pack.price),
+              currency: 'MAD'
+            }, { eventID: purchaseEventId });
           } catch (_) {}
         }
 
