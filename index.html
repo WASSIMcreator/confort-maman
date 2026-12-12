@@ -1573,6 +1573,16 @@
       const WHATSAPP_NUMBER = '212706828446'; // International format without '+'
       const SIZE_NOTE = 'مقاس قابل للتعديل بالـ Velcro (3–10 أشهر وبعد الولادة)';
 
+      // Safe storage wrappers for restricted FB/IG/TikTok WebViews (declared BEFORE fbclid capture!)
+      const storage = {
+        get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+      };
+      const sessStorage = {
+        get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
+        set(k, v) { try { sessionStorage.setItem(k, v); } catch (_) {} }
+      };
+
       const getCookie = (name) => {
         try {
           const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
@@ -1580,25 +1590,38 @@
         } catch (_) { return ''; }
       };
 
-      // Capture fbclid early so Instagram/Facebook in-app browsers never lose CAPI attribution
+      // Capture fbclid early into memory + sessionStorage + localStorage so IG/FB iOS WebViews never lose attribution
+      let capturedFbc = '';
       try {
         const spInit = new URLSearchParams(window.location.search);
         const fbclidInit = spInit.get('fbclid');
         if (fbclidInit) {
-          storage.set('_cm_fbc', 'fb.1.' + Date.now() + '.' + fbclidInit);
+          capturedFbc = 'fb.1.' + Date.now() + '.' + fbclidInit;
+          sessStorage.set('_cm_fbc', capturedFbc);
+          storage.set('_cm_fbc', capturedFbc);
         }
       } catch (_) {}
 
       const getFbpValue = () => {
         const c = getCookie('_fbp');
-        if (c) { storage.set('_cm_fbp', c); return c; }
-        return storage.get('_cm_fbp') || '';
+        if (c) { sessStorage.set('_cm_fbp', c); storage.set('_cm_fbp', c); return c; }
+        return sessStorage.get('_cm_fbp') || storage.get('_cm_fbp') || '';
       };
 
       const getFbcValue = () => {
         const c = getCookie('_fbc');
-        if (c) { storage.set('_cm_fbc', c); return c; }
-        return storage.get('_cm_fbc') || '';
+        if (c) { capturedFbc = c; sessStorage.set('_cm_fbc', c); storage.set('_cm_fbc', c); return c; }
+        if (capturedFbc) return capturedFbc;
+        try {
+          const fbclid = new URLSearchParams(window.location.search).get('fbclid');
+          if (fbclid) {
+            capturedFbc = 'fb.1.' + Date.now() + '.' + fbclid;
+            sessStorage.set('_cm_fbc', capturedFbc);
+            storage.set('_cm_fbc', capturedFbc);
+            return capturedFbc;
+          }
+        } catch (_) {}
+        return sessStorage.get('_cm_fbc') || storage.get('_cm_fbc') || '';
       };
 
       const getUtmSummary = () => {
@@ -1619,12 +1642,6 @@
       const QUEUE_KEY = 'cm_pending_orders_v1';
       const SENT_KEY = 'cm_sent_orders_v1';
       const MAX_RETRIES = 3;
-
-      // Safe storage wrappers for restricted FB/IG/TikTok WebViews
-      const storage = {
-        get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
-        set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
-      };
 
       // ======================================================================
       // 1. Header Menu & FAQ Accordion
