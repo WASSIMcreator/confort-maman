@@ -1331,9 +1331,6 @@
           </div>
 
           <form id="codForm" novalidate>
-            <!-- Honeypot field -->
-            <input type="text" id="hpWebsite" name="hp_website" class="hp-field" tabindex="-1" autocomplete="new-password" aria-hidden="true">
-
             <!-- Interactive Offer Selector -->
             <fieldset class="pack-group">
               <legend>اختاري العرض المناسب لك:</legend>
@@ -1434,6 +1431,13 @@
               <span class="spinner" aria-hidden="true"></span>
               <span id="submitBtnText">تأكيد الطلب — 199 DH فقط</span>
             </button>
+
+            <div id="submitFallbackBox" hidden style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#FFF4F6;border:1px solid #E8B4BC;text-align:center;">
+              <p id="submitFallbackMsg" style="margin:0 0 10px;font-size:13.5px;font-weight:700;color:#8C2238;">وقع مشكل مؤقت في الاتصال. عاودي الضغط على الزر أو أكملي طلبك بضغطة واحدة عبر الواتساب:</p>
+              <a href="#" id="submitWaFallbackBtn" class="wa-btn" rel="noopener" style="margin:0;">
+                <span>💬 إرسال الطلب عبر الواتساب الآن</span>
+              </a>
+            </div>
 
             <p class="form-footnote">🔒 معلوماتك محمية وتُستعمل فقط لتأكيد الطلب والتوصيل المجاني</p>
           </form>
@@ -1755,14 +1759,18 @@
           .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
 
       const normalizePhone = (raw) => {
-        let s = toWesternDigits(raw).replace(/[^\d+]/g, '');
-        if (s.startsWith('00212')) s = '0' + s.slice(5);
-        else if (s.startsWith('+2120')) s = '0' + s.slice(5);
-        else if (s.startsWith('+212')) s = '0' + s.slice(4);
-        else if (s.startsWith('2120') && s.length === 13) s = '0' + s.slice(4);
-        else if (s.startsWith('212') && s.length === 12) s = '0' + s.slice(3);
-        else if (/^[567]\d{8}$/.test(s)) s = '0' + s;
-        return { valid: /^0[567]\d{8}$/.test(s), local: s };
+        let d = toWesternDigits(raw)
+          .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\u00a0\s\-.()]/g, '')
+          .replace(/[^\d+]/g, '');
+        if (d.startsWith('+')) d = d.slice(1);
+        if (d.startsWith('00212')) d = '212' + d.slice(5);
+        d = d.replace(/\D/g, '');
+        if (/^2120[567]\d{8}$/.test(d)) d = '212' + d.slice(4);
+        let local = '';
+        if (/^212[567]\d{8}$/.test(d)) local = '0' + d.slice(3);
+        else if (/^0[567]\d{8}$/.test(d)) local = d;
+        else if (/^[567]\d{8}$/.test(d)) local = '0' + d;
+        return { valid: /^0[567]\d{8}$/.test(local), local: local || d };
       };
 
       const nameInput = document.getElementById('fullName');
@@ -1794,7 +1802,7 @@
       });
 
       // ======================================================================
-      // 5. Dual-Transport Delivery + Exponential-Backoff Retry Queue
+      // 5. Verified CORS Delivery + Pagehide sendBeacon + Retry Queue
       // ======================================================================
       const readQueue = () => {
         try { return JSON.parse(storage.get(QUEUE_KEY) || '[]'); } catch (_) { return []; }
@@ -1818,32 +1826,56 @@
       const isConfiguredUrl = (url) =>
         Boolean(url && url.startsWith('https://') && !url.includes('YOUR_DEPLOYMENT_ID'));
 
-      const sendOrderDualTransport = async (payload) => {
+      // Confirmed CORS POST: actually reads Apps Script JSON { ok: true } before marking sent
+      const sendOrderVerified = async (payload) => {
         if (!isConfiguredUrl(APPS_SCRIPT_URL)) {
-          // Local preview mode without deployed webhook URL
-          return true;
+          return { ok: true };
         }
 
         const jsonBody = JSON.stringify(payload);
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
 
-        // Transport A: navigator.sendBeacon (survives instant FB/IG in-app browser close)
         try {
-          if (navigator.sendBeacon) {
-            const blob = new Blob([jsonBody], { type: 'text/plain;charset=UTF-8' });
-            navigator.sendBeacon(APPS_SCRIPT_URL, blob);
+          const res = await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            keepalive: true,
+            signal: ctrl ? ctrl.signal : undefined,
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: jsonBody
+          });
+          if (!res.ok) {
+            throw new Error('HTTP_' + res.status);
           }
-        } catch (_) {}
-
-        // Transport B: fetch with no-cors + keepalive (text/plain avoids CORS preflight)
-        await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          keepalive: true,
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: jsonBody
-        });
-        return true;
+          const data = await res.json();
+          if (!data || data.ok !== true) {
+            const errCode = (data && data.error) ? String(data.error) : 'SERVER_REJECTED';
+            throw new Error(errCode);
+          }
+          return data;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
       };
+
+      // Instant tab-close safety net (fires ONLY if user closes IG/FB browser while order is still pending)
+      const flushPendingViaBeacon = () => {
+        if (!isConfiguredUrl(APPS_SCRIPT_URL) || !navigator.sendBeacon) return;
+        const queue = readQueue();
+        if (!queue.length) return;
+        queue.forEach((entry) => {
+          try {
+            const blob = new Blob([JSON.stringify(entry.payload)], { type: 'text/plain;charset=UTF-8' });
+            navigator.sendBeacon(APPS_SCRIPT_URL, blob);
+          } catch (_) {}
+        });
+      };
+
+      window.addEventListener('pagehide', flushPendingViaBeacon);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushPendingViaBeacon();
+      });
 
       const processRetryQueue = () => {
         if (!isConfiguredUrl(APPS_SCRIPT_URL)) return;
@@ -1851,16 +1883,18 @@
         if (!queue.length) return;
 
         queue.forEach((entry) => {
-          if (entry.attempts >= MAX_RETRIES) return;
-          const delayMs = entry.attempts === 0 ? 0 : Math.pow(2.5, entry.attempts) * 1500;
+          if ((entry.attempts || 0) >= 5) return;
+          const delayMs = (entry.attempts || 0) === 0 ? 300 : Math.min(15000, Math.pow(2, entry.attempts) * 1200);
           setTimeout(async () => {
+            // Re-check queue in case live submit already succeeded
+            if (!readQueue().some((x) => x.payload.order_id === entry.payload.order_id)) return;
             try {
-              await sendOrderDualTransport(entry.payload);
+              await sendOrderVerified(entry.payload);
               markOrderSent(entry.payload.order_id);
             } catch (_) {
               const latest = readQueue().map((item) =>
                 item.payload.order_id === entry.payload.order_id
-                  ? { ...item, attempts: item.attempts + 1 }
+                  ? { ...item, attempts: (item.attempts || 0) + 1 }
                   : item
               );
               writeQueue(latest);
@@ -1878,6 +1912,8 @@
       // ======================================================================
       const thankYouCard = document.getElementById('thankYouCard');
       const newOrderBtn = document.getElementById('newOrderBtn');
+      const submitFallbackBox = document.getElementById('submitFallbackBox');
+      const submitWaFallbackBtn = document.getElementById('submitWaFallbackBtn');
 
       const generateOrderId = () =>
         'CM-' + Date.now() + '-' + String(Math.floor(100 + Math.random() * 900));
@@ -1885,11 +1921,11 @@
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (isSubmitting) return;
+        if (submitFallbackBox) submitFallbackBox.hidden = true;
 
         const fullName = nameInput.value.trim();
         const phoneParsed = normalizePhone(phoneInput.value);
         const city = cityInput.value.trim();
-        const hpVal = (document.getElementById('hpWebsite')?.value || '').trim();
 
         let hasErr = false;
         if (fullName.length < 2) {
@@ -1945,36 +1981,64 @@
           fbc: getCookie('_fbc'),
           source_url: window.location.href,
           event_source_url: window.location.href,
-          user_agent: navigator.userAgent,
-          hp_website: hpVal
+          user_agent: navigator.userAgent
         };
+
+        const waMsg = [
+          'سلام Confort Maman 🌸',
+          'بغيت نأكد طلبي رقم: ' + orderId,
+          'الاسم: ' + fullName,
+          'الهاتف: ' + phoneParsed.local,
+          'المدينة: ' + city,
+          'العرض: ' + pack.label + ' (' + pack.price + ' DH)'
+        ].join('\n');
+        const waHref = 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(waMsg);
 
         // 1) Persist to localStorage retry queue BEFORE network call
         const pending = readQueue();
         pending.push({ payload, attempts: 0 });
         writeQueue(pending);
 
-        // 2) Fire dual-transport delivery with exponential backoff retries (up to 3x)
+        // 2) Verified CORS delivery with up to 3 automatic retries
         let delivered = false;
+        const retryDelays = [900, 1800, 3000];
         for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
           try {
-            await sendOrderDualTransport(payload);
+            if (attempt > 0) {
+              submitBtnText.textContent = 'جاري تأكيد الطلب...';
+            }
+            await sendOrderVerified(payload);
             delivered = true;
             markOrderSent(orderId);
             break;
           } catch (_) {
-            const backoff = Math.pow(2.2, attempt) * 1200;
-            await new Promise((r) => setTimeout(r, backoff));
+            if (attempt < MAX_RETRIES - 1) {
+              await new Promise((r) => setTimeout(r, retryDelays[attempt] || 1500));
+            }
           }
         }
+
         if (!delivered) {
+          // Last-resort background beacon + keep in retry queue + show honest retry/WhatsApp box
+          flushPendingViaBeacon();
           const updated = readQueue().map((item) =>
             item.payload.order_id === orderId ? { ...item, attempts: 1 } : item
           );
           writeQueue(updated);
+          submittedOrderIds.delete(orderId);
+          isSubmitting = false;
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('is-loading');
+          syncPackUI();
+          if (submitWaFallbackBtn) submitWaFallbackBtn.href = waHref;
+          if (submitFallbackBox) {
+            submitFallbackBox.hidden = false;
+            try { submitFallbackBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+          }
+          return;
         }
 
-        // 3) Fire deduplicated Meta Pixel Lead event safely
+        // 3) Fire deduplicated Meta Pixel Lead event safely (only after verified delivery)
         if (typeof window.fbq === 'function') {
           try {
             window.fbq('track', 'Lead', {
@@ -1988,24 +2052,14 @@
           } catch (_) {}
         }
 
-        // 4) Reveal inline Thank-You Confirmation Card (zero redirect bugs)
+        // 4) Reveal inline Thank-You Confirmation Card
         document.getElementById('tyOrderId').textContent = orderId;
         document.getElementById('tyName').textContent = fullName;
         document.getElementById('tyPhone').textContent = phoneParsed.local;
         document.getElementById('tyCity').textContent = city;
         document.getElementById('tyPack').textContent = pack.label;
         document.getElementById('tyTotal').textContent = pack.price + ' DH';
-
-        const waMsg = [
-          'سلام Confort Maman 🌸',
-          'بغيت نأكد طلبي رقم: ' + orderId,
-          'الاسم: ' + fullName,
-          'الهاتف: ' + phoneParsed.local,
-          'المدينة: ' + city,
-          'العرض: ' + pack.label + ' (' + pack.price + ' DH)'
-        ].join('\n');
-        document.getElementById('tyWaBtn').href =
-          'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(waMsg);
+        document.getElementById('tyWaBtn').href = waHref;
 
         form.hidden = true;
         thankYouCard.hidden = false;
