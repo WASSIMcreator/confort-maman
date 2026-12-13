@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Playfair+Display:wght@600;700&display=swap" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet"></noscript>
-  <link rel="preload" as="image" href="./assets/product.png" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/product.webp" fetchpriority="high">
 
   <!-- Meta Pixel (AL BARAKA Main Dataset: 1521469313162842 — auto-disabled on ?test=1 to protect Meta algorithm) -->
   <script>
@@ -630,6 +630,161 @@
       place-items: center;
     }
 
+    /* ---------- 6b. Components & 3-Step How-to-Wear Cards ---------- */
+    .anchor-sec {
+      scroll-margin-top: 66px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 16px 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-heading {
+      margin: 0 0 12px;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--burgundy);
+      line-height: 1.35;
+      text-wrap: balance;
+    }
+
+    .card-heading::after {
+      content: "";
+      display: block;
+      width: 64px;
+      height: 2px;
+      margin: 7px auto 0;
+      border-radius: 999px;
+      background: var(--card-border);
+    }
+
+    .components-img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+    }
+
+    .wear-steps {
+      list-style: none;
+      margin: 4px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wear-step {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+
+    .wear-step:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 32px;
+      bottom: -14px;
+      inset-inline-start: 14px;
+      width: 2px;
+      background: var(--card-border);
+    }
+
+    .wear-num {
+      position: relative;
+      z-index: 1;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--burgundy);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex: none;
+      margin-top: 2px;
+      box-shadow: 0 3px 8px rgba(122, 46, 67, 0.22);
+    }
+
+    .wear-body {
+      flex: 1;
+      min-width: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--body);
+      line-height: 1.55;
+    }
+
+    .wear-body strong {
+      color: var(--heading);
+      font-weight: 800;
+    }
+
+    .wear-illus {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: var(--blush-bg);
+      border: 1px solid var(--card-border);
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    /* Pre-Order WhatsApp & After-Sales Support Box */
+    .pre-wa-box {
+      background: #EEFBF3;
+      border: 1px solid #BCE8CD;
+      border-radius: 14px;
+      padding: 12px 10px;
+      margin-top: 14px;
+      text-align: center;
+    }
+
+    .pre-wa-title {
+      margin: 0 0 9px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--heading);
+      line-height: 1.4;
+    }
+
+    .pre-wa-box .wa-btn {
+      min-height: 48px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 12.8px;
+      line-height: 1.35;
+      padding: 10px 8px;
+    }
+
+    .pre-wa-box .wa-btn .ltr {
+      white-space: nowrap;
+    }
+
+    .footer-wa {
+      margin-top: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--heading);
+    }
+
+    .footer-wa a {
+      color: var(--green);
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
     /* ---------- 7. Quick COD Order Form ---------- */
     .order-section {
       padding: 18px 0 8px;
@@ -1195,6 +1350,8 @@
     <nav class="quick-nav" id="quickNav" aria-label="التنقل السريع" hidden>
       <div class="quick-nav-links">
         <a href="#benefits">الفوائد</a>
+        <a href="#components">مكونات الحزام</a>
+        <a href="#how-to-wear">طريقة اللبس</a>
         <a href="#order-form" class="js-go-order">اطلبي الآن</a>
         <a href="#reviews">آراء الأمهات</a>
         <a href="#faq">الأسئلة الشائعة</a>
@@ -1210,7 +1367,7 @@
         <p class="hero-sub">حزام الدعم الطبي المريح للأمهات 3 في 1 • دعم كامل للظهر، البطن والحوض طيلة الحمل وبعد الولادة</p>
 
         <div class="hero-stage">
-          <img src="./assets/product.png" width="800" height="860" fetchpriority="high" decoding="async"
+          <img src="./assets/product.webp" width="800" height="860" fetchpriority="high" decoding="async"
                alt="حزام الدعم الطبي المريح للأمهات 3 في 1 من Confort Maman">
           <div class="glass-badge glass-badge--top">دعم طبي <span class="ltr">360°</span></div>
           <div class="glass-badge glass-badge--bottom">نسيج مريح يتنفس</div>
@@ -1239,7 +1396,7 @@
               <path d="M2.5 3.5a1 1 0 0 1 1-1h1.7a1.6 1.6 0 0 1 1.6 1.3L7.1 5H20a1.5 1.5 0 0 1 1.4 1.9l-1.8 7.2a2.5 2.5 0 0 1-2.4 1.9H9.6a2.5 2.5 0 0 1-2.4-2L5 4.5H3.5a1 1 0 0 1-1-1Z"/>
               <circle cx="10" cy="20" r="1.8"/><circle cx="17" cy="20" r="1.8"/>
             </svg>
-            <span>اطلب الآن — <span class="ltr">199 DH</span></span>
+            <span>اطلبي الآن — <span class="ltr">199 DH</span></span>
           </a>
 
           <p class="urgency-line">
@@ -1251,7 +1408,7 @@
     </section>
 
     <!-- 5. Dual-Benefit Comparison Cards -->
-    <section class="section" id="benefits">
+    <section class="section anchor-sec" id="benefits">
       <div class="wrap">
         <div class="benefits-grid">
           <article class="benefit-card">
@@ -1259,7 +1416,7 @@
             <ul>
               <li>يخفف آلام الظهر والعمود الفقري</li>
               <li>يرفع ثقل البطن لتسهيل الحركة</li>
-              <li>قابل للتعديل بالـ <span class="ltr">Velcro</span> — يناسب أغلب المقاسات (3–10 أشهر)</li>
+              <li>قابل للتعديل بالـ <span class="ltr">Velcro</span> — يناسب أغلب المقاسات (من الشهر 3 إلى الشهر 9)</li>
             </ul>
           </article>
 
@@ -1268,7 +1425,7 @@
             <ul>
               <li>يساعد على شد البطن تدريجياً</li>
               <li>يدعم استعادة قوام الجسم</li>
-              <li>نسيج قطني يتنفس ومريح</li>
+              <li>قماش شبكي جيد التهوية وناعم على البشرة</li>
             </ul>
           </article>
         </div>
@@ -1287,7 +1444,7 @@
           <div class="rating-info">
             <div class="rating-top">
               <span class="stars-inline" aria-hidden="true">★★★★★</span>
-              <strong class="ltr">4.9/5</strong> (أكثر من <span class="ltr">8,700</span> أم في المغرب)
+              <strong class="ltr">4.9/5</strong> (<span class="ltr">+1,200</span> أم في المغرب)
             </div>
             <div class="rating-sub">جودة مضمونة 100% • مريح طوال اليوم</div>
           </div>
@@ -1322,13 +1479,78 @@
       </div>
     </section>
 
+    <!-- 6b. Belt 3-in-1 Components & Fabric Quality -->
+    <section class="section anchor-sec" id="components">
+      <div class="wrap">
+        <div class="card">
+          <h2 class="card-heading">مكونات وجودة الحزام 3 في 1</h2>
+          <img src="./assets/components.webp"
+               class="components-img"
+               width="1080"
+               height="1350"
+               loading="lazy"
+               decoding="async"
+               alt="مكونات وجودة حزام الدعم للأمهات 3 في 1 — قماش شبكي جيد التهوية وسكراتش قابل للتعديل بالـ Velcro">
+        </div>
+      </div>
+    </section>
+
+    <!-- 6c. How to Wear in 3 Steps (30 Seconds) -->
+    <section class="section anchor-sec" id="how-to-wear">
+      <div class="wrap">
+        <div class="card">
+          <h2 class="card-heading">طريقة اللبس في 3 خطوات (30 ثانية)</h2>
+          <ol class="wear-steps">
+            <li class="wear-step">
+              <span class="wear-num" aria-hidden="true">1</span>
+              <div class="wear-body">
+                <strong>حزام الظهر العريض:</strong> لفّيه حول أسفل الظهر لتوزيع الثقل وتخفيف الضغط.
+              </div>
+              <div class="wear-illus" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+                  <path d="M11 6c1 5 1 9 0 14-1 4-1 7 0 10M25 6c-1 5-1 9 0 14 1 4 1 7 0 10" stroke="#9B6B78" stroke-width="1.4" stroke-linecap="round"/>
+                  <rect x="9" y="13" width="18" height="9" rx="3.5" fill="#E3C4AC" stroke="#7A2E43" stroke-width="1.4"/>
+                  <path d="M12 16h12M12 19h12" stroke="#7A2E43" stroke-width="1" stroke-dasharray="2 1.5"/>
+                </svg>
+              </div>
+            </li>
+            <li class="wear-step">
+              <span class="wear-num" aria-hidden="true">2</span>
+              <div class="wear-body">
+                <strong>حامل أسفل البطن بالسكراتش:</strong> ثبّتيه بلطف تحت البطن واضبطي الوسع بالـ <span class="ltr">Velcro</span>.
+              </div>
+              <div class="wear-illus" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+                  <path d="M12 6c0 4-3 7-3 13 0 5 3 8 3 11M24 6c0 4 3 7 3 13 0 5-3 8-3 11" stroke="#9B6B78" stroke-width="1.4" stroke-linecap="round"/>
+                  <path d="M8.5 19.5c3 4.2 16 4.2 19 0v4c-3 4-16 4-19 0v-4Z" fill="#E3C4AC" stroke="#7A2E43" stroke-width="1.4" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </li>
+            <li class="wear-step">
+              <span class="wear-num" aria-hidden="true">3</span>
+              <div class="wear-body">
+                <strong>شريط التثبيت العلوي:</strong> أضيفيه فوق البطن في الأشهر الأخيرة لثبات إضافي أثناء المشي.
+              </div>
+              <div class="wear-illus" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+                  <path d="M12 6c0 4-3 7-3 13 0 5 3 8 3 11M24 6c0 4 3 7 3 13 0 5-3 8-3 11" stroke="#9B6B78" stroke-width="1.4" stroke-linecap="round"/>
+                  <path d="M9.5 13.5c3-2.5 14-2.5 17 0v2.8c-3-2.3-14-2.3-17 0v-2.8Z" fill="#E3C4AC" stroke="#7A2E43" stroke-width="1.4"/>
+                  <path d="M9 21c3 3.5 15 3.5 18 0v3.2c-3 3.5-15 3.5-18 0V21Z" fill="#EED7C5" stroke="#9B6B78" stroke-width="1.1"/>
+                </svg>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
     <!-- 7. Quick COD Order Form (3 inputs ONLY — NO size selector) -->
     <section class="order-section" id="order-form">
       <div class="wrap">
         <div class="order-card">
           <div class="order-head">
             <h2>طلب سريع في ثوانٍ:</h2>
-            <p class="size-reassure">📏 مقاس مرن قابل للتعديل بالـ <span class="ltr">Velcro</span> — يناسب أغلب المقاسات خلال مراحل الحمل (3–10 أشهر) وبعد الولادة</p>
+            <p class="size-reassure">📏 مقاس مرن قابل للتعديل بالـ <span class="ltr">Velcro</span> — يناسب أغلب المقاسات خلال مراحل الحمل (من الشهر 3 إلى الشهر 9) وبعد الولادة</p>
           </div>
 
           <form id="codForm" novalidate>
@@ -1441,6 +1663,11 @@
             </div>
 
             <p class="form-footnote">🔒 معلوماتك محمية وتُستعمل فقط لتأكيد الطلب والتوصيل المجاني</p>
+
+            <div class="pre-wa-box">
+              <p class="pre-wa-title">عندك سؤال قبل الطلب أو خدمة ما بعد البيع؟</p>
+              <a href="https://wa.me/212706828446?text=%D8%B3%D9%84%D8%A7%D9%85%20Confort%20Maman%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%B3%D8%A4%D8%A7%D9%84%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%84%D8%AD%D8%B2%D8%A7%D9%85" class="wa-btn" target="_blank" rel="noopener">💬 تواصلي معنا على الواتساب • <span class="ltr">07 06 82 84 46</span></a>
+            </div>
           </form>
 
           <!-- Inline Thank-You Confirmation Card (Zero WebView redirects) -->
@@ -1455,7 +1682,7 @@
               <div class="ty-row"><span>الهاتف:</span><strong id="tyPhone" class="ltr"></strong></div>
               <div class="ty-row"><span>المدينة:</span><strong id="tyCity"></strong></div>
               <div class="ty-row"><span>العرض:</span><strong id="tyPack"></strong></div>
-              <div class="ty-row"><span>المقاس:</span><strong>قابل للتعديل بالـ <span class="ltr">Velcro</span> (3–10 أشهر وبعد الولادة)</strong></div>
+              <div class="ty-row"><span>المقاس:</span><strong>قابل للتعديل بالـ <span class="ltr">Velcro</span> (من الشهر 3 إلى الشهر 9 وبعد الولادة)</strong></div>
               <div class="ty-row"><span>المجموع عند الاستلام:</span><strong id="tyTotal" class="ltr"></strong></div>
             </div>
 
@@ -1504,7 +1731,7 @@
     </section>
 
     <!-- FAQ Accordion -->
-    <section class="section" id="faq">
+    <section class="section anchor-sec" id="faq">
       <div class="wrap">
         <h2 class="sec-title">الأسئلة <span>الشائعة</span></h2>
         <div class="faq-list" id="faqList">
@@ -1514,7 +1741,27 @@
               <span class="faq-plus" aria-hidden="true">+</span>
             </button>
             <div class="faq-a">
-              نعم! الحزام مصمم بإغلاق <span class="ltr">Velcro</span> مرن وقابل للتعديل بسهولة، كيناسب أغلب المقاسات ويتأقلم مع نمو البطن طوال مراحل الحمل (من الشهر 3 إلى الشهر 10) وحتى من بعد الولادة.
+              نعم! الحزام مصمم بإغلاق <span class="ltr">Velcro</span> مرن وقابل للتعديل بسهولة، كيناسب أغلب المقاسات ويتأقلم مع نمو البطن طوال مراحل الحمل (من الشهر 3 إلى الشهر 9) وحتى من بعد الولادة.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>واش الحزام كيزيّر ولا كيأثّر على الجنين؟</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a" hidden>
+              لا أبداً، الحزام كيرفع ثقل البطن بلطف من الأسفل ويوزّعو على الظهر والحوض بدون أي ضغط على الجنين.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>كيفاش نلبس القطع الـ 3؟ واش صعيب فالاستعمال؟</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a" hidden>
+              سهل جداً وكيتلبس فـ 30 ثانية بوحدك بلا مساعدة؛ تقدري تستعملي قطعتين فالأشهر الأولى وتزيدي الشريط العلوي فالأشهر الأخيرة.
             </div>
           </div>
 
@@ -1537,6 +1784,16 @@
               التوصيل سريع ومجاني لجميع المدن المغربية خلال 24 إلى 48 ساعة، والدفع كيكون عند الاستلام.
             </div>
           </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>واش كاينة خدمة ما بعد البيع إلى كان عندي شي سؤال؟</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a" hidden>
+              نعم، فريقنا معاك على الواتساب (<span class="ltr">07 06 82 84 46</span>) قبل الطلب وبعد الاستلام للإجابة على أي استفسار أو مساعدة فالاستعمال.
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1546,7 +1803,8 @@
   <footer class="site-footer">
     <div class="wrap">
       <div class="brand"><span>Confort Maman</span><span class="brand-flower" aria-hidden="true">🌸</span></div>
-      <div>توصيل مجاني لجميع مدن المغرب • الدفع عند الاستلام • مقاس مرن قابل للتعديل بالـ <span class="ltr">Velcro</span></div>
+      <div>توصيل مجاني لجميع مدن المغرب • الدفع عند الاستلام • مقاس مرن قابل للتعديل بالـ <span class="ltr">Velcro</span> (من الشهر 3 إلى الشهر 9)</div>
+      <div class="footer-wa">💬 خدمة الزبناء وما بعد البيع عبر الواتساب: <a href="https://wa.me/212706828446?text=%D8%B3%D9%84%D8%A7%D9%85%20Confort%20Maman%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%B3%D8%A4%D8%A7%D9%84%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%84%D8%AD%D8%B2%D8%A7%D9%85" target="_blank" rel="noopener" class="ltr">07 06 82 84 46</a></div>
       <div style="margin-top:6px">© 2026 Confort Maman™ — جميع الحقوق محفوظة.</div>
     </div>
   </footer>
@@ -1558,7 +1816,7 @@
         <strong id="stickyPrice">199 DH</strong>
         <span>توصيل مجاني • COD</span>
       </div>
-      <a href="#order-form" class="cta-btn sticky-cta js-go-order">اطلب الآن</a>
+      <a href="#order-form" class="cta-btn sticky-cta js-go-order">اطلبي الآن</a>
     </div>
   </div>
 
@@ -1571,7 +1829,7 @@
       // ======================================================================
       const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9bqHm5sMdjRlY6XCopMk5S5Fnhsn74mLirwllox8x_ef28kxWh0Ja46yyI-K9q96yYA/exec';
       const WHATSAPP_NUMBER = '212706828446'; // International format without '+'
-      const SIZE_NOTE = 'مقاس قابل للتعديل بالـ Velcro (3–10 أشهر وبعد الولادة)';
+      const SIZE_NOTE = 'مقاس مرن قابل للتعديل بالـ Velcro (من الشهر 3 إلى الشهر 9 وبعد الولادة)';
 
       // Safe storage wrappers for restricted FB/IG/TikTok WebViews (declared BEFORE fbclid capture!)
       const storage = {
