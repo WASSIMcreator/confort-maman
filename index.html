@@ -10,10 +10,10 @@
   <!-- Open Graph -->
   <meta property="og:type" content="product">
   <meta property="og:locale" content="ar_MA">
-  <meta property="og:url" content="https://wassimcreator.github.io/confort-maman/">
+  <meta property="og:url" content="https://confort-maman.pages.dev/">
   <meta property="og:title" content="Confort Maman™ | حزام الدعم الطبي 3 في 1 للأمهات — 199 DH فقط">
   <meta property="og:description" content="دعم كامل للظهر، البطن والحوض طيلة الحمل وبعد الولادة. توصيل مجاني والدفع عند الاستلام في جميع مدن المغرب.">
-  <meta property="og:image" content="https://wassimcreator.github.io/confort-maman/assets/product.png">
+  <meta property="og:image" content="https://confort-maman.pages.dev/assets/product.png">
 
   <!-- Google Fonts: Cairo (non-blocking so mobile paints immediately) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1377,8 +1377,11 @@
         <p class="hero-sub">حزام الدعم الطبي المريح للأمهات 3 في 1 • دعم كامل للظهر، البطن والحوض طيلة الحمل وبعد الولادة</p>
 
         <div class="hero-stage">
-          <img src="./assets/product.webp" width="800" height="860" fetchpriority="high" decoding="async"
-               alt="حزام الدعم الطبي المريح للأمهات 3 في 1 من Confort Maman">
+          <picture>
+            <source srcset="./assets/product.webp" type="image/webp">
+            <img src="./assets/product.png" width="800" height="860" fetchpriority="high" decoding="async"
+                 alt="حزام الدعم الطبي المريح للأمهات 3 في 1 من Confort Maman">
+          </picture>
           <div class="glass-badge glass-badge--top">دعم طبي <span class="ltr">360°</span></div>
           <div class="glass-badge glass-badge--bottom">نسيج مريح يتنفس</div>
         </div>
@@ -1676,7 +1679,7 @@
 
             <div class="pre-wa-box">
               <p class="pre-wa-title">عندك سؤال قبل الطلب أو خدمة ما بعد البيع؟</p>
-              <a href="https://wa.me/212706828446?text=%D8%B3%D9%84%D8%A7%D9%85%20Confort%20Maman%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%B3%D8%A4%D8%A7%D9%84%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%84%D8%AD%D8%B2%D8%A7%D9%85" class="wa-btn" target="_blank" rel="noopener">💬 تواصلي معنا على الواتساب • <span class="ltr">07 06 82 84 46</span></a>
+              <a href="https://wa.me/212706828446?text=%D8%B3%D9%84%D8%A7%D9%85%20Confort%20Maman%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%B3%D8%A4%D8%A7%D9%84%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%84%D8%AD%D8%B2%D8%A7%D9%85" class="wa-btn" rel="noopener">💬 تواصلي معنا على الواتساب • <span class="ltr">07 06 82 84 46</span></a>
             </div>
           </form>
 
@@ -1814,7 +1817,7 @@
     <div class="wrap">
       <div class="brand"><span>Confort Maman</span><span class="brand-flower" aria-hidden="true">🌸</span></div>
       <div>توصيل مجاني لجميع مدن المغرب • الدفع عند الاستلام • مقاس مرن قابل للتعديل بالـ <span class="ltr">Velcro</span> (من الشهر 3 إلى الشهر 9)</div>
-      <div class="footer-wa">💬 خدمة الزبناء وما بعد البيع عبر الواتساب: <a href="https://wa.me/212706828446?text=%D8%B3%D9%84%D8%A7%D9%85%20Confort%20Maman%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%B3%D8%A4%D8%A7%D9%84%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%84%D8%AD%D8%B2%D8%A7%D9%85" target="_blank" rel="noopener" class="ltr">07 06 82 84 46</a></div>
+      <div class="footer-wa">💬 خدمة الزبناء وما بعد البيع عبر الواتساب: <a href="https://wa.me/212706828446?text=%D8%B3%D9%84%D8%A7%D9%85%20Confort%20Maman%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%B3%D8%A4%D8%A7%D9%84%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%84%D8%AD%D8%B2%D8%A7%D9%85" rel="noopener" class="ltr">07 06 82 84 46</a></div>
       <div style="margin-top:6px">© 2026 Confort Maman™ — جميع الحقوق محفوظة.</div>
     </div>
   </footer>
@@ -1951,6 +1954,13 @@
 
       let isSubmitting = false;
       const submittedOrderIds = new Set();
+      let pendingOrderId = null;
+      let pendingOrderSig = '';
+
+      const clearPendingOrder = () => {
+        pendingOrderId = null;
+        pendingOrderSig = '';
+      };
 
       const getSelectedPack = () => {
         const checked = form.querySelector('input[name="pack_qty"]:checked');
@@ -1971,7 +1981,10 @@
       };
 
       form.querySelectorAll('input[name="pack_qty"]').forEach((r) => {
-        r.addEventListener('change', syncPackUI);
+        r.addEventListener('change', () => {
+          clearPendingOrder();
+          syncPackUI();
+        });
       });
 
       // Meta Pixel InitiateCheckout (fires once on CTA click or form interaction)
@@ -2094,16 +2107,19 @@
           phoneInput.value = converted;
           try { phoneInput.setSelectionRange(pos, pos); } catch (_) {}
         }
+        clearPendingOrder();
         phoneInput.classList.remove('is-invalid');
         errPhone.textContent = '';
       });
 
       nameInput.addEventListener('input', () => {
+        clearPendingOrder();
         nameInput.classList.remove('is-invalid');
         errName.textContent = '';
       });
 
       cityInput.addEventListener('input', () => {
+        clearPendingOrder();
         cityInput.classList.remove('is-invalid');
         errCity.textContent = '';
       });
@@ -2147,7 +2163,6 @@
           const res = await fetch(APPS_SCRIPT_URL, {
             method: 'POST',
             redirect: 'follow',
-            keepalive: true,
             signal: ctrl ? ctrl.signal : undefined,
             headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
             body: jsonBody
@@ -2261,9 +2276,14 @@
         }
 
         const pack = getSelectedPack();
-        const orderId = generateOrderId();
+        const orderSig = [fullName, phoneParsed.local, city, pack.qty].join('|');
+        const orderId = (pendingOrderId && pendingOrderSig === orderSig)
+          ? pendingOrderId
+          : generateOrderId();
         if (submittedOrderIds.has(orderId)) return;
         submittedOrderIds.add(orderId);
+        pendingOrderId = orderId;
+        pendingOrderSig = orderSig;
 
         isSubmitting = true;
         submitBtn.disabled = true;
@@ -2310,8 +2330,8 @@
         ].join('\n');
         const waHref = 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(waMsg);
 
-        // 1) Persist to localStorage retry queue BEFORE network call
-        const pending = readQueue();
+        // 1) Persist to localStorage retry queue BEFORE network call (dedupe by order_id)
+        const pending = readQueue().filter((item) => item && item.payload && item.payload.order_id !== orderId);
         pending.push({ payload, attempts: 0 });
         writeQueue(pending);
 
@@ -2326,6 +2346,7 @@
             await sendOrderVerified(payload);
             delivered = true;
             markOrderSent(orderId);
+            clearPendingOrder();
             break;
           } catch (_) {
             if (attempt < MAX_RETRIES - 1) {
@@ -2398,6 +2419,7 @@
       });
 
       newOrderBtn.addEventListener('click', () => {
+        clearPendingOrder();
         thankYouCard.hidden = true;
         form.reset();
         syncPackUI();
