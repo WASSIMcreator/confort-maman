@@ -162,7 +162,7 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .carousel-slide {
   flex: 0 0 100%;
   min-width: 100%;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1 / 1;
   background: var(--surface-soft);
   display: flex;
   align-items: center;
@@ -242,9 +242,9 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 
 .carousel-thumbs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
-  max-width: 270px;
+  max-width: 100%;
   margin: 8px auto 0;
   direction: ltr;
 }

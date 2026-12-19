@@ -13,7 +13,7 @@
   <meta property="og:url" content="https://confort-maman.pages.dev/">
   <meta property="og:title" content="Confort Maman™ | حزام الدعم الطبي المريح للأمهات 3 في 1 — 179 درهم">
   <meta property="og:description" content="قماش شبكي جيد التهوية ومقاس مرن قابل للتعديل بالـ Velcro من الشهر 3 إلى الشهر 9 وبعد الولادة. توصيل مجاني والدفع عند الاستلام في جميع مدن المغرب.">
-  <meta property="og:image" content="https://confort-maman.pages.dev/assets/product.png">
+  <meta property="og:image" content="https://confort-maman.pages.dev/assets/og-real.jpg">
 
   <!-- Google Fonts: Cairo + Tajawal (non-blocking with display=swap) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +22,7 @@
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Tajawal:wght@500;700&display=swap"></noscript>
 
   <!-- Preload Hero LCP Image -->
-  <link rel="preload" as="image" href="./assets/product.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/hero-real.webp" fetchpriority="high">
 
   <!-- Stylesheet & Deferred App Script -->
   <link rel="stylesheet" href="./styles.css">
@@ -85,15 +85,18 @@
             <div class="carousel-track" id="carouselTrack">
               <div class="carousel-slide">
                 <picture>
-                  <source srcset="./assets/product.webp" type="image/webp">
-                  <img src="./assets/product.png" width="864" height="1152" fetchpriority="high" decoding="async" alt="حزام الدعم الطبي المريح للأمهات 3 في 1 من Confort Maman">
+                  <source srcset="./assets/hero-real.webp" type="image/webp">
+                  <img src="./assets/og-real.jpg" width="720" height="720" fetchpriority="high" decoding="async" alt="حزام الدعم الطبي المريح للأمهات 3 في 1 من Confort Maman أثناء الارتداء">
                 </picture>
               </div>
               <div class="carousel-slide">
-                <img src="./assets/belt-worn.webp" width="480" height="480" loading="lazy" decoding="async" alt="حزام Confort Maman أثناء الارتداء لدعم البطن وأسفل الظهر">
+                <img src="./assets/part-belly.webp" width="720" height="720" loading="lazy" decoding="async" alt="القطعة الأولى: حامل أسفل البطن المبطن لرفع ثقل الحمل بلطف وتخفيف الضغط">
               </div>
               <div class="carousel-slide">
-                <img src="./assets/mesh-breathable.webp" width="480" height="480" loading="lazy" decoding="async" alt="قماش شبكي جيد التهوية يمنع التعرق ومريح طوال اليوم">
+                <img src="./assets/part-mesh.webp" width="720" height="720" loading="lazy" decoding="async" alt="القطعة الثانية: حزام الظهر الشبكي العريض جيد التهوية لمنع التعرق ودعم أسفل الظهر">
+              </div>
+              <div class="carousel-slide">
+                <img src="./assets/part-top-strap.webp" width="720" height="720" loading="lazy" decoding="async" alt="القطعة الثالثة: شريط التثبيت العلوي لإغلاق محكم ومظهر الحزام الكامل 3 في 1">
               </div>
             </div>
           </div>
@@ -105,24 +108,28 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
 
-          <span class="carousel-counter" id="carouselCounter" dir="ltr">1 / 3</span>
+          <span class="carousel-counter" id="carouselCounter" dir="ltr">1 / 4</span>
         </div>
 
         <div class="carousel-dots" id="carouselDots" role="group" aria-label="التنقل بين صور المنتج">
           <button type="button" class="carousel-dot is-active" data-slide="0" aria-label="الصورة 1" aria-current="true"></button>
           <button type="button" class="carousel-dot" data-slide="1" aria-label="الصورة 2"></button>
           <button type="button" class="carousel-dot" data-slide="2" aria-label="الصورة 3"></button>
+          <button type="button" class="carousel-dot" data-slide="3" aria-label="الصورة 4"></button>
         </div>
 
         <div class="carousel-thumbs" id="carouselThumbs" aria-label="معاينة صور المنتج">
-          <button type="button" class="carousel-thumb is-active" data-slide="0" aria-label="عرض صورة الحزام الكامل" aria-current="true">
-            <img src="./assets/product.webp" width="72" height="96" decoding="async" alt="حزام الدعم الطبي 3 في 1">
+          <button type="button" class="carousel-thumb is-active" data-slide="0" aria-label="عرض الصورة الرئيسية للحزام أثناء الارتداء" aria-current="true">
+            <img src="./assets/hero-real.webp" width="72" height="72" decoding="async" alt="الحزام أثناء الارتداء">
           </button>
-          <button type="button" class="carousel-thumb" data-slide="1" aria-label="عرض الحزام أثناء الارتداء">
-            <img src="./assets/belt-worn.webp" width="72" height="72" loading="lazy" decoding="async" alt="الحزام أثناء الارتداء">
+          <button type="button" class="carousel-thumb" data-slide="1" aria-label="عرض القطعة الأولى: حامل أسفل البطن">
+            <img src="./assets/part-belly.webp" width="72" height="72" loading="lazy" decoding="async" alt="حامل أسفل البطن">
           </button>
-          <button type="button" class="carousel-thumb" data-slide="2" aria-label="عرض القماش الشبكي جيد التهوية">
-            <img src="./assets/mesh-breathable.webp" width="72" height="72" loading="lazy" decoding="async" alt="قماش شبكي جيد التهوية">
+          <button type="button" class="carousel-thumb" data-slide="2" aria-label="عرض القطعة الثانية: حزام الظهر الشبكي">
+            <img src="./assets/part-mesh.webp" width="72" height="72" loading="lazy" decoding="async" alt="حزام الظهر الشبكي">
+          </button>
+          <button type="button" class="carousel-thumb" data-slide="3" aria-label="عرض القطعة الثالثة: شريط التثبيت العلوي">
+            <img src="./assets/part-top-strap.webp" width="72" height="72" loading="lazy" decoding="async" alt="شريط التثبيت العلوي">
           </button>
         </div>
       </div>
