@@ -1,0 +1,1052 @@
+/**
+ * Confort Maman™ 3-in-1 — Mobile COD Landing Page Controller
+ *
+ * Responsibilities:
+ *  1. Touch-swipe RTL-safe product gallery carousel (arrows, dots, thumbs, keyboard)
+ *  2. Offer toggle (1 piece 179 DH / 2 pieces 299 DH) + live CTA price sync
+ *  3. Moroccan phone normalization (Arabic/Persian numerals, +212/00212/212/9-digit) & inline validation
+ *  4. Safe storage + early fbclid/_fbc capture + UUID v4 event_id with retry reuse
+ *  5. Single-endpoint text/plain JSON POST to Google Apps Script + double-submit lock
+ *  6. Instant browser Meta Pixel Purchase deduplicated via exact eventID
+ *  7. Inline Thank You confirmation state (NEVER auto-redirects to WhatsApp) + network-failure WhatsApp fallback
+ *  8. Accessible FAQ accordion
+ */
+(function () {
+  'use strict';
+
+  /* =========================================================================
+     CONFIG — Replace APPS_SCRIPT_URL after deploying apps-script/Code.gs
+     on your new clean Google Sheet as a Web App (Execute as: Me, Access: Anyone)
+     ========================================================================= */
+  var CONFIG = {
+    // IMPORTANT: Replace this URL with your new Google Apps Script Web App /exec URL
+    // after deploying apps-script/Code.gs on the new clean Google Sheet.
+    APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbw9bqHm5sMdjRlY6XCopMk5S5Fnhsn74mLirwllox8x_ef28kxWh0Ja46yyI-K9q96yYA/exec',
+    META_PIXEL_ID: '1521469313162842',
+    WHATSAPP_NUMBER: '212706828446',
+    PRODUCT_NAME: 'Confort Maman 3-in-1',
+    PRODUCT_ID: 'confort-maman-3in1',
+    REQUEST_TIMEOUT_MS: 20000,
+    OFFERS: {
+      1: { qty: 1, label: '1 قطعة - 179 درهم', price: 179 },
+      2: { qty: 2, label: '2 قطع - 299 درهم', price: 299 }
+    }
+  };
+
+  // Expose config on window for QA verification
+  window.__CONFORT_MAMAN_CONFIG__ = CONFIG;
+
+  /* =========================================================================
+     SAFE STORAGE (Resilient in restricted FB / IG in-app WebViews)
+     ========================================================================= */
+  var memoryStore = Object.create(null);
+
+  var safeStorage = {
+    get: function (key) {
+      try {
+        var v = window.localStorage.getItem(key);
+        if (v !== null) return v;
+      } catch (_e1) {}
+      try {
+        var s = window.sessionStorage.getItem(key);
+        if (s !== null) return s;
+      } catch (_e2) {}
+      return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+    },
+    set: function (key, value) {
+      var strVal = String(value);
+      memoryStore[key] = strVal;
+      try {
+        window.localStorage.setItem(key, strVal);
+      } catch (_e1) {}
+      try {
+        window.sessionStorage.setItem(key, strVal);
+      } catch (_e2) {}
+    },
+    remove: function (key) {
+      delete memoryStore[key];
+      try {
+        window.localStorage.removeItem(key);
+      } catch (_e1) {}
+      try {
+        window.sessionStorage.removeItem(key);
+      } catch (_e2) {}
+    }
+  };
+
+  /* =========================================================================
+     ATTRIBUTION, COOKIES & UUID HELPERS
+     ========================================================================= */
+  function getQueryParam(name) {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      return params.get(name);
+    } catch (_e) {
+      var match = new RegExp('[?&]' + name + '=([^&]+)').exec(window.location.search);
+      return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : null;
+    }
+  }
+
+  function getCookie(name) {
+    try {
+      var cookies = document.cookie ? document.cookie.split(';') : [];
+      var prefix = name + '=';
+      for (var i = 0; i < cookies.length; i++) {
+        var c = cookies[i].trim();
+        if (c.indexOf(prefix) === 0) {
+          return decodeURIComponent(c.substring(prefix.length));
+        }
+      }
+    } catch (_e) {}
+    return '';
+  }
+
+  function setCookie(name, value, days) {
+    try {
+      var maxAge = (days || 90) * 86400;
+      var secureAttr = window.location && window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie =
+        name +
+        '=' +
+        encodeURIComponent(value) +
+        '; path=/; max-age=' +
+        maxAge +
+        '; SameSite=Lax' +
+        secureAttr;
+    } catch (_e) {}
+  }
+
+  // Capture fbclid immediately on script execution into _fbc format: fb.1.<ms>.<fbclid>
+  // Preserves existing _fbc timestamp if fbevents.js already set it for the same fbclid.
+  (function captureFbclidEarly() {
+    var fbclid = getQueryParam('fbclid');
+    if (fbclid) {
+      var cleanClid = String(fbclid).trim();
+      if (cleanClid) {
+        var suffix = '.' + cleanClid;
+        var existingCookie = getCookie('_fbc');
+        var existingStored = safeStorage.get('cm_fbc') || '';
+        var fbcVal = '';
+
+        if (
+          existingCookie &&
+          existingCookie.indexOf('fb.1.') === 0 &&
+          existingCookie.slice(-suffix.length) === suffix
+        ) {
+          fbcVal = existingCookie;
+        } else if (
+          existingStored &&
+          existingStored.indexOf('fb.1.') === 0 &&
+          existingStored.slice(-suffix.length) === suffix
+        ) {
+          fbcVal = existingStored;
+        } else {
+          fbcVal = 'fb.1.' + Date.now() + suffix;
+        }
+
+        safeStorage.set('cm_fbc', fbcVal);
+        if (existingCookie !== fbcVal) {
+          setCookie('_fbc', fbcVal, 90);
+        }
+      }
+    }
+  })();
+
+  function getFbp() {
+    var cookieFbp = getCookie('_fbp');
+    if (cookieFbp) {
+      safeStorage.set('cm_fbp', cookieFbp);
+      return cookieFbp;
+    }
+    return safeStorage.get('cm_fbp') || '';
+  }
+
+  function getFbc() {
+    var cookieFbc = getCookie('_fbc');
+    if (cookieFbc) {
+      safeStorage.set('cm_fbc', cookieFbc);
+      return cookieFbc;
+    }
+    return safeStorage.get('cm_fbc') || '';
+  }
+
+  function generateUUIDv4() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+      }
+    } catch (_e1) {}
+
+    try {
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        var bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        var hex = [];
+        for (var i = 0; i < 16; i++) {
+          hex.push((bytes[i] + 0x100).toString(16).substring(1));
+        }
+        return (
+          hex[0] + hex[1] + hex[2] + hex[3] + '-' +
+          hex[4] + hex[5] + '-' +
+          hex[6] + hex[7] + '-' +
+          hex[8] + hex[9] + '-' +
+          hex[10] + hex[11] + hex[12] + hex[13] + hex[14] + hex[15]
+        );
+      }
+    } catch (_e2) {}
+
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = (Math.random() * 16) | 0;
+      var v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  function isTestQuery() {
+    return getQueryParam('test') === '1';
+  }
+
+  function isTestName(name) {
+    var trimmed = String(name || '').trim().toLowerCase();
+    if (!trimmed) return false;
+    return /(^|\s)(test|testing|qa|تست|تجربة|تجريبي)(\s|$)/i.test(trimmed);
+  }
+
+  /* =========================================================================
+     MOROCCAN PHONE NORMALIZATION & VALIDATION
+     ========================================================================= */
+  var EASTERN_ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+  var PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+  function convertLocalizedDigits(str) {
+    return String(str || '').replace(/[٠-٩۰-۹]/g, function (ch) {
+      var idx = EASTERN_ARABIC_DIGITS.indexOf(ch);
+      if (idx !== -1) return String(idx);
+      idx = PERSIAN_DIGITS.indexOf(ch);
+      return idx !== -1 ? String(idx) : ch;
+    });
+  }
+
+  function stripBidiAndSeparators(str) {
+    return convertLocalizedDigits(str)
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+      .replace(/[\s\-._()/]+/g, '')
+      .trim();
+  }
+
+  function normalizeMoroccanPhone(rawInput) {
+    var cleaned = stripBidiAndSeparators(rawInput);
+    if (!cleaned) {
+      return { valid: false, normalized: '' };
+    }
+
+    // Keep optional leading '+' and digits only
+    var hasPlus = cleaned.charAt(0) === '+';
+    var digits = cleaned.replace(/\D/g, '');
+
+    if (hasPlus && digits.indexOf('212') === 0) {
+      digits = digits.substring(3);
+    } else if (digits.indexOf('00212') === 0) {
+      digits = digits.substring(5);
+    } else if (digits.indexOf('2120') === 0 && digits.length === 13) {
+      digits = digits.substring(3);
+    } else if (digits.indexOf('212') === 0 && digits.length === 12) {
+      digits = digits.substring(3);
+    }
+
+    // If 9-digit number starting with 5, 6, or 7 -> prepend 0
+    if (/^[567]\d{8}$/.test(digits)) {
+      digits = '0' + digits;
+    }
+
+    var isValid = /^0[567]\d{8}$/.test(digits);
+    return {
+      valid: isValid,
+      normalized: isValid ? digits : ''
+    };
+  }
+
+  /* =========================================================================
+     WHATSAPP MESSAGE BUILDERS (Plain wa.me links, NEVER auto-redirected)
+     ========================================================================= */
+  function buildThankYouWhatsAppUrl(order) {
+    var lines = [
+      'السلام عليكم، قمت بتأكيد طلبي لمنتج ' + CONFIG.PRODUCT_NAME + ' ✅',
+      'رقم الطلب: ' + order.eventId,
+      'الاسم: ' + order.fullName,
+      'الهاتف: ' + order.phone,
+      'المدينة: ' + order.city,
+      'العرض: ' + order.offer.label,
+      'المجموع: ' + order.offer.price + ' درهم (الدفع عند الاستلام)'
+    ];
+    return (
+      'https://wa.me/' +
+      CONFIG.WHATSAPP_NUMBER +
+      '?text=' +
+      encodeURIComponent(lines.join('\n'))
+    );
+  }
+
+  function buildFallbackWhatsAppUrl(order) {
+    var lines = [
+      'السلام عليكم، أرغب في تأكيد طلبي لمنتج ' + CONFIG.PRODUCT_NAME + ':',
+      'الاسم: ' + (order.fullName || '—'),
+      'الهاتف: ' + (order.phone || '—'),
+      'المدينة: ' + (order.city || '—'),
+      'العرض: ' + order.offer.label,
+      'الثمن: ' + order.offer.price + ' درهم (الدفع عند الاستلام)'
+    ];
+    return (
+      'https://wa.me/' +
+      CONFIG.WHATSAPP_NUMBER +
+      '?text=' +
+      encodeURIComponent(lines.join('\n'))
+    );
+  }
+
+  /* =========================================================================
+     1. TOUCH-SWIPE PRODUCT CAROUSEL (RTL-safe)
+     ========================================================================= */
+  function initCarousel() {
+    var carousel = document.getElementById('productCarousel');
+    var track = document.getElementById('carouselTrack');
+    if (!carousel || !track) return;
+
+    var slides = Array.prototype.slice.call(track.children);
+    var total = slides.length;
+    if (total === 0) return;
+
+    var prevBtn = document.getElementById('carouselPrev');
+    var nextBtn = document.getElementById('carouselNext');
+    var counterEl = document.getElementById('carouselCounter');
+    var dotsContainer = document.getElementById('carouselDots');
+    var thumbsContainer = document.getElementById('carouselThumbs');
+
+    var dots = dotsContainer
+      ? Array.prototype.slice.call(dotsContainer.querySelectorAll('[data-slide]'))
+      : [];
+    var thumbs = thumbsContainer
+      ? Array.prototype.slice.call(thumbsContainer.querySelectorAll('[data-slide]'))
+      : [];
+
+    var viewport = track.parentElement || carousel;
+    var currentIndex = 0;
+
+    function syncUI() {
+      track.style.transform = 'translate3d(-' + currentIndex * 100 + '%, 0, 0)';
+
+      if (counterEl) {
+        counterEl.textContent = currentIndex + 1 + ' / ' + total;
+      }
+
+      for (var i = 0; i < dots.length; i++) {
+        var dotIdx = parseInt(dots[i].getAttribute('data-slide'), 10);
+        var dotActive = dotIdx === currentIndex;
+        dots[i].classList.toggle('is-active', dotActive);
+        if (dotActive) {
+          dots[i].setAttribute('aria-current', 'true');
+        } else {
+          dots[i].removeAttribute('aria-current');
+        }
+      }
+
+      for (var j = 0; j < thumbs.length; j++) {
+        var thumbIdx = parseInt(thumbs[j].getAttribute('data-slide'), 10);
+        var thumbActive = thumbIdx === currentIndex;
+        thumbs[j].classList.toggle('is-active', thumbActive);
+        if (thumbActive) {
+          thumbs[j].setAttribute('aria-current', 'true');
+          // Gently keep active thumbnail centered inside horizontal strip without scrolling page
+          if (thumbsContainer && thumbsContainer.scrollWidth > thumbsContainer.clientWidth) {
+            var thumbEl = thumbs[j];
+            var targetLeft =
+              thumbEl.offsetLeft -
+              thumbsContainer.clientWidth / 2 +
+              thumbEl.clientWidth / 2;
+            try {
+              thumbsContainer.scrollTo({ left: targetLeft, behavior: 'smooth' });
+            } catch (_e) {
+              thumbsContainer.scrollLeft = targetLeft;
+            }
+          }
+        } else {
+          thumbs[j].removeAttribute('aria-current');
+        }
+      }
+    }
+
+    function goTo(index) {
+      currentIndex = ((index % total) + total) % total;
+      track.style.transition = '';
+      syncUI();
+    }
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', function () {
+        goTo(currentIndex - 1);
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener('click', function () {
+        goTo(currentIndex + 1);
+      });
+    }
+
+    dots.forEach(function (dot) {
+      dot.addEventListener('click', function () {
+        var idx = parseInt(dot.getAttribute('data-slide'), 10);
+        if (!isNaN(idx)) goTo(idx);
+      });
+    });
+
+    thumbs.forEach(function (thumb) {
+      thumb.addEventListener('click', function () {
+        var idx = parseInt(thumb.getAttribute('data-slide'), 10);
+        if (!isNaN(idx)) goTo(idx);
+      });
+    });
+
+    // Keyboard Left/Right support when carousel or its children have focus
+    if (!carousel.hasAttribute('tabindex')) {
+      carousel.setAttribute('tabindex', '0');
+    }
+    carousel.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goTo(currentIndex - 1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goTo(currentIndex + 1);
+      }
+    });
+
+    // Touch swipe handling (vertical-scroll friendly)
+    var startX = 0;
+    var startY = 0;
+    var lastDx = 0;
+    var isTouching = false;
+    var isHorizontal = null;
+
+    viewport.addEventListener(
+      'touchstart',
+      function (e) {
+        if (!e.touches || e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        lastDx = 0;
+        isTouching = true;
+        isHorizontal = null;
+      },
+      { passive: true }
+    );
+
+    viewport.addEventListener(
+      'touchmove',
+      function (e) {
+        if (!isTouching || !e.touches || e.touches.length !== 1) return;
+        var dx = e.touches[0].clientX - startX;
+        var dy = e.touches[0].clientY - startY;
+
+        if (isHorizontal === null) {
+          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+            isHorizontal = true;
+            track.style.transition = 'none';
+          } else if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+            isHorizontal = false;
+            return;
+          } else {
+            return;
+          }
+        }
+
+        if (!isHorizontal) return;
+
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+
+        lastDx = dx;
+        var width = viewport.clientWidth || 1;
+        var dragPct = (dx / width) * 100;
+        var offsetPct = -currentIndex * 100 + dragPct;
+        track.style.transform = 'translate3d(' + offsetPct + '%, 0, 0)';
+      },
+      { passive: false }
+    );
+
+    function finishTouch() {
+      if (!isTouching) return;
+      isTouching = false;
+      track.style.transition = '';
+
+      if (isHorizontal) {
+        if (Math.abs(lastDx) > 40) {
+          if (lastDx < 0) {
+            goTo(currentIndex + 1);
+          } else {
+            goTo(currentIndex - 1);
+          }
+        } else {
+          syncUI();
+        }
+      }
+
+      isHorizontal = null;
+      lastDx = 0;
+    }
+
+    viewport.addEventListener('touchend', finishTouch, { passive: true });
+    viewport.addEventListener('touchcancel', finishTouch, { passive: true });
+
+    // Initialize first frame
+    syncUI();
+  }
+
+  /* =========================================================================
+     2. COD ORDER FORM, OFFER TOGGLE, VALIDATION & SINGLE-ENDPOINT SUBMIT
+     ========================================================================= */
+  function initOrderFlow() {
+    var form = document.getElementById('codForm');
+    if (!form) return;
+
+    var fullNameInput =
+      document.getElementById('fullName') || form.querySelector('[name="fullName"]');
+    var phoneInput =
+      document.getElementById('phone') || form.querySelector('[name="phone"]');
+    var cityInput =
+      document.getElementById('city') || form.querySelector('[name="city"]');
+    var honeypotInput =
+      document.getElementById('hpWebsite') ||
+      document.getElementById('hp_website') ||
+      form.querySelector('[name="hp_website"], [name="website"]');
+
+    var errFullName = document.getElementById('errFullName');
+    var errPhone = document.getElementById('errPhone');
+    var errCity = document.getElementById('errCity');
+
+    var offerRadios = Array.prototype.slice.call(
+      form.querySelectorAll('input[name="offer"]')
+    );
+    var offerOptions = Array.prototype.slice.call(
+      form.querySelectorAll('.offer-option')
+    );
+
+    var submitBtn =
+      document.getElementById('submitBtn') || form.querySelector('button[type="submit"]');
+    var submitBtnText = document.getElementById('submitBtnText');
+
+    var orderErrorBox = document.getElementById('orderErrorBox');
+    var orderErrorMsg = document.getElementById('orderErrorMsg');
+    var orderErrorWaBtn = document.getElementById('orderErrorWaBtn');
+
+    var thankYouState = document.getElementById('thankYouState');
+    var tyEventId = document.getElementById('tyEventId');
+    var tyName = document.getElementById('tyName');
+    var tyPhone = document.getElementById('tyPhone');
+    var tyCity = document.getElementById('tyCity');
+    var tyOffer = document.getElementById('tyOffer');
+    var tyPrice = document.getElementById('tyPrice');
+    var tyWaLink = document.getElementById('tyWaLink');
+    var newOrderBtn = document.getElementById('newOrderBtn');
+    var orderSection = document.getElementById('order-form');
+
+    var isSubmitting = false;
+    var hasTrackedInitiateCheckout = false;
+    var pendingEventId = null;
+    var pendingSignature = null;
+
+    function getSelectedOffer() {
+      var checked = form.querySelector('input[name="offer"]:checked');
+      var rawVal = checked ? String(checked.value).trim() : '1';
+      if (rawVal === '2' || rawVal === '299') {
+        return CONFIG.OFFERS[2];
+      }
+      return CONFIG.OFFERS[1];
+    }
+
+    function updateSubmitButtonLabel() {
+      var offer = getSelectedOffer();
+      if (submitBtnText && !isSubmitting) {
+        submitBtnText.textContent = 'تأكيد الطلب — ' + offer.price + ' درهم';
+      }
+    }
+
+    function syncOfferUI() {
+      var offer = getSelectedOffer();
+      offerOptions.forEach(function (opt) {
+        var radio = opt.querySelector('input[name="offer"]');
+        var isSelected = radio ? radio.checked : false;
+        opt.classList.toggle('is-selected', isSelected);
+      });
+      if (submitBtnText && !isSubmitting) {
+        submitBtnText.textContent = 'تأكيد الطلب — ' + offer.price + ' درهم';
+      }
+    }
+
+    function resetPendingEventId() {
+      pendingEventId = null;
+      pendingSignature = null;
+    }
+
+    function hideErrorBox() {
+      if (!orderErrorBox) return;
+      orderErrorBox.hidden = true;
+      orderErrorBox.classList.remove('is-visible');
+    }
+
+    function showErrorBox(message, orderContext) {
+      if (!orderErrorBox) return;
+      if (orderErrorMsg) {
+        orderErrorMsg.textContent = message;
+      }
+      if (orderErrorWaBtn) {
+        orderErrorWaBtn.href = buildFallbackWhatsAppUrl(orderContext);
+      }
+      orderErrorBox.hidden = false;
+      orderErrorBox.classList.add('is-visible');
+      try {
+        orderErrorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (_e) {}
+    }
+
+    function setFieldError(inputEl, errorEl, message) {
+      if (inputEl) {
+        inputEl.classList.toggle('is-invalid', Boolean(message));
+        inputEl.setAttribute('aria-invalid', message ? 'true' : 'false');
+      }
+      if (errorEl) {
+        errorEl.textContent = message || '';
+        errorEl.hidden = !message;
+      }
+    }
+
+    function resetSubmitState() {
+      isSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('is-loading');
+        submitBtn.setAttribute('aria-busy', 'false');
+      }
+      updateSubmitButtonLabel();
+    }
+
+    function fireInitiateCheckoutOnce() {
+      if (hasTrackedInitiateCheckout) return;
+      hasTrackedInitiateCheckout = true;
+      if (isTestQuery()) return;
+
+      var offer = getSelectedOffer();
+      try {
+        if (typeof window.fbq === 'function') {
+          window.fbq('track', 'InitiateCheckout', {
+            value: offer.price,
+            currency: 'MAD',
+            content_name: CONFIG.PRODUCT_NAME,
+            content_ids: [CONFIG.PRODUCT_ID],
+            content_type: 'product',
+            num_items: offer.qty
+          });
+        }
+      } catch (_e) {}
+    }
+
+    // Bind InitiateCheckout to first form focus or #heroCta click
+    form.addEventListener('focusin', fireInitiateCheckoutOnce, { once: true });
+    var heroCta = document.getElementById('heroCta');
+    if (heroCta) {
+      heroCta.addEventListener('click', fireInitiateCheckoutOnce);
+    }
+
+    // Offer toggle listeners
+    offerRadios.forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        resetPendingEventId();
+        hideErrorBox();
+        syncOfferUI();
+      });
+    });
+
+    offerOptions.forEach(function (opt) {
+      opt.addEventListener('click', function () {
+        var radio = opt.querySelector('input[name="offer"]');
+        if (radio && !radio.checked) {
+          radio.checked = true;
+          resetPendingEventId();
+          hideErrorBox();
+          syncOfferUI();
+        }
+      });
+    });
+
+    syncOfferUI();
+
+    // Live Arabic/Persian digit conversion on phone input + inline error clearing
+    if (phoneInput) {
+      phoneInput.addEventListener('input', function () {
+        var converted = convertLocalizedDigits(phoneInput.value);
+        if (converted !== phoneInput.value) {
+          var start = phoneInput.selectionStart;
+          phoneInput.value = converted;
+          if (typeof start === 'number') {
+            try {
+              phoneInput.setSelectionRange(start, start);
+            } catch (_e) {}
+          }
+        }
+        setFieldError(phoneInput, errPhone, '');
+        hideErrorBox();
+        resetPendingEventId();
+      });
+    }
+
+    if (fullNameInput) {
+      fullNameInput.addEventListener('input', function () {
+        setFieldError(fullNameInput, errFullName, '');
+        hideErrorBox();
+        resetPendingEventId();
+      });
+    }
+
+    if (cityInput) {
+      cityInput.addEventListener('input', function () {
+        setFieldError(cityInput, errCity, '');
+        hideErrorBox();
+        resetPendingEventId();
+      });
+    }
+
+    // Reset button lock cleanly when returning via bfcache
+    window.addEventListener('pageshow', function (e) {
+      if (e && e.persisted) {
+        resetSubmitState();
+      }
+    });
+
+    function validateForm() {
+      var firstInvalid = null;
+
+      var fullNameVal = fullNameInput
+        ? String(fullNameInput.value || '').replace(/\s+/g, ' ').trim()
+        : '';
+      if (fullNameVal.length < 2) {
+        setFieldError(
+          fullNameInput,
+          errFullName,
+          'المرجو إدخال الاسم الكامل (حرفين على الأقل).'
+        );
+        if (!firstInvalid) firstInvalid = fullNameInput;
+      } else {
+        setFieldError(fullNameInput, errFullName, '');
+      }
+
+      var phoneRaw = phoneInput ? phoneInput.value : '';
+      var phoneRes = normalizeMoroccanPhone(phoneRaw);
+      if (!phoneRes.valid) {
+        setFieldError(
+          phoneInput,
+          errPhone,
+          'المرجو إدخال رقم هاتف مغربي صحيح (مثال: 06XXXXXXXX أو 07XXXXXXXX).'
+        );
+        if (!firstInvalid) firstInvalid = phoneInput;
+      } else {
+        setFieldError(phoneInput, errPhone, '');
+      }
+
+      var cityVal = cityInput
+        ? String(cityInput.value || '').replace(/\s+/g, ' ').trim()
+        : '';
+      if (cityVal.length < 2) {
+        setFieldError(
+          cityInput,
+          errCity,
+          'المرجو إدخال اسم المدينة.'
+        );
+        if (!firstInvalid) firstInvalid = cityInput;
+      } else {
+        setFieldError(cityInput, errCity, '');
+      }
+
+      if (firstInvalid) {
+        try {
+          firstInvalid.focus();
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (_e) {}
+        return null;
+      }
+
+      return {
+        fullName: fullNameVal,
+        phone: phoneRes.normalized,
+        city: cityVal,
+        offer: getSelectedOffer()
+      };
+    }
+
+    function showThankYouState(order, confirmedEventId) {
+      if (tyEventId) tyEventId.textContent = confirmedEventId;
+      if (tyName) tyName.textContent = order.fullName;
+      if (tyPhone) tyPhone.textContent = order.phone;
+      if (tyCity) tyCity.textContent = order.city;
+      if (tyOffer) tyOffer.textContent = order.offer.label;
+      if (tyPrice) tyPrice.textContent = order.offer.price + ' درهم';
+      if (tyWaLink) {
+        tyWaLink.href = buildThankYouWhatsAppUrl({
+          eventId: confirmedEventId,
+          fullName: order.fullName,
+          phone: order.phone,
+          city: order.city,
+          offer: order.offer
+        });
+      }
+
+      hideErrorBox();
+      resetSubmitState();
+
+      form.hidden = true;
+      form.classList.add('is-hidden');
+
+      if (thankYouState) {
+        thankYouState.hidden = false;
+        thankYouState.classList.add('is-visible');
+        try {
+          thankYouState.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (_e) {}
+      }
+    }
+
+    if (newOrderBtn) {
+      newOrderBtn.addEventListener('click', function () {
+        form.reset();
+
+        // Restore default offer (1 قطعة - 179 درهم)
+        offerRadios.forEach(function (radio) {
+          radio.checked = String(radio.value).trim() === '1';
+        });
+
+        setFieldError(fullNameInput, errFullName, '');
+        setFieldError(phoneInput, errPhone, '');
+        setFieldError(cityInput, errCity, '');
+        resetPendingEventId();
+        hideErrorBox();
+        resetSubmitState();
+        syncOfferUI();
+
+        if (thankYouState) {
+          thankYouState.hidden = true;
+          thankYouState.classList.remove('is-visible');
+        }
+
+        form.hidden = false;
+        form.classList.remove('is-hidden');
+
+        var scrollTarget = orderSection || form;
+        try {
+          scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (_e) {}
+      });
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      // Double-submit lock
+      if (isSubmitting) return;
+
+      hideErrorBox();
+
+      var validated = validateForm();
+      if (!validated) return;
+
+      var offer = validated.offer;
+      var signature = [
+        validated.fullName.toLowerCase(),
+        validated.phone,
+        validated.city.toLowerCase(),
+        offer.qty
+      ].join('|');
+
+      // Reuse exact same event_id on retries of the identical order signature
+      if (!pendingEventId || pendingSignature !== signature) {
+        pendingEventId = generateUUIDv4();
+        pendingSignature = signature;
+      }
+
+      var eventId = pendingEventId;
+      var testFlag = isTestQuery() || isTestName(validated.fullName);
+
+      // Lock UI immediately
+      isSubmitting = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('is-loading');
+        submitBtn.setAttribute('aria-busy', 'true');
+      }
+      if (submitBtnText) {
+        submitBtnText.textContent = 'جاري تأكيد الطلب...';
+      }
+
+      var payload = {
+        event_id: eventId,
+        fullName: validated.fullName,
+        phone: validated.phone,
+        city: validated.city,
+        offer: offer.label,
+        qty: offer.qty,
+        price: offer.price,
+        fbp: getFbp(),
+        fbc: getFbc(),
+        user_agent: navigator.userAgent || '',
+        source_url: window.location.href,
+        hp_website: honeypotInput ? String(honeypotInput.value || '') : '',
+        is_test: testFlag,
+        timestamp: new Date().toISOString()
+      };
+
+      var controller =
+        typeof window.AbortController === 'function' ? new window.AbortController() : null;
+      var timeoutId = null;
+      if (controller) {
+        timeoutId = window.setTimeout(function () {
+          try {
+            controller.abort();
+          } catch (_e) {}
+        }, CONFIG.REQUEST_TIMEOUT_MS);
+      }
+
+      var fetchOptions = {
+        method: 'POST',
+        redirect: 'follow',
+        headers: {
+          'Content-Type': 'text/plain;charset=UTF-8'
+        },
+        body: JSON.stringify(payload)
+      };
+      if (controller) {
+        fetchOptions.signal = controller.signal;
+      }
+
+      window
+        .fetch(CONFIG.APPS_SCRIPT_URL, fetchOptions)
+        .then(function (res) {
+          if (timeoutId) window.clearTimeout(timeoutId);
+          if (!res.ok) {
+            throw new Error('HTTP_' + res.status);
+          }
+          return res.text();
+        })
+        .then(function (rawText) {
+          var data = null;
+          try {
+            data = JSON.parse(rawText);
+          } catch (_parseErr) {
+            throw new Error('INVALID_JSON');
+          }
+
+          if (!data || data.ok !== true) {
+            throw new Error((data && data.error) || 'SERVER_REJECTED');
+          }
+
+          var confirmedEventId = data.event_id || eventId;
+
+          // Fire browser Meta Pixel Purchase IMMEDIATELY (deduplicated with CAPI via eventID)
+          // - Skipped for honeypot-filtered requests and ?test=1 sessions
+          // - Skipped for test names in live mode, but allowed when backend confirms META_TEST_EVENT_CODE sandbox
+          if (!data.filtered && !isTestQuery() && (!testFlag || data.capi_test_mode === true)) {
+            try {
+              if (typeof window.fbq === 'function') {
+                window.fbq(
+                  'track',
+                  'Purchase',
+                  {
+                    value: offer.price,
+                    currency: 'MAD',
+                    content_name: CONFIG.PRODUCT_NAME,
+                    content_ids: [CONFIG.PRODUCT_ID],
+                    content_type: 'product',
+                    num_items: offer.qty
+                  },
+                  { eventID: confirmedEventId }
+                );
+              }
+            } catch (_pixelErr) {
+              // Never block Thank You UI
+            }
+          }
+
+          // Clear retry cache after confirmed success
+          resetPendingEventId();
+
+          // Reveal inline Thank You confirmation (NEVER auto-redirect to WhatsApp)
+          showThankYouState(validated, confirmedEventId);
+        })
+        .catch(function (err) {
+          if (timeoutId) window.clearTimeout(timeoutId);
+
+          // Unlock form for clean retry with the exact same event_id
+          resetSubmitState();
+
+          var isTimeout = err && err.name === 'AbortError';
+          var msg = isTimeout
+            ? 'استغرق إرسال الطلب وقتاً أطول من المعتاد بسبب ضعف الاتصال. المرجو الضغط مرة أخرى لإعادة المحاولة أو تأكيد طلبك مباشرة عبر واتساب.'
+            : 'تعذّر إرسال الطلب حالياً بسبب مشكلة في الاتصال. المرجو إعادة المحاولة أو تأكيد طلبك مباشرة عبر واتساب.';
+
+          showErrorBox(msg, validated);
+        });
+    });
+  }
+
+  /* =========================================================================
+     3. FAQ ACCORDION
+     ========================================================================= */
+  function initFaqAccordion() {
+    var buttons = document.querySelectorAll('#faqList .faq-q');
+    if (!buttons || buttons.length === 0) return;
+
+    Array.prototype.forEach.call(buttons, function (btn) {
+      btn.addEventListener('click', function () {
+        var expanded = btn.getAttribute('aria-expanded') === 'true';
+        var nextExpanded = !expanded;
+
+        btn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
+
+        var panel = null;
+        var controlsId = btn.getAttribute('aria-controls');
+        if (controlsId) {
+          panel = document.getElementById(controlsId);
+        }
+        if (!panel && btn.nextElementSibling && btn.nextElementSibling.classList.contains('faq-a')) {
+          panel = btn.nextElementSibling;
+        }
+        if (!panel && btn.parentElement) {
+          panel = btn.parentElement.querySelector('.faq-a');
+        }
+
+        if (panel) {
+          panel.hidden = !nextExpanded;
+        }
+
+        if (btn.parentElement) {
+          btn.parentElement.classList.toggle('is-open', nextExpanded);
+        }
+      });
+    });
+  }
+
+  /* =========================================================================
+     BOOTSTRAP
+     ========================================================================= */
+  function init() {
+    initCarousel();
+    initOrderFlow();
+    initFaqAccordion();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
