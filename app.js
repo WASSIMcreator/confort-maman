@@ -888,20 +888,46 @@
         submitBtnText.textContent = 'جاري تأكيد الطلب...';
       }
 
+      var getUtmSummary = function () {
+        try {
+          var sp = new URLSearchParams(window.location.search || '');
+          return ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']
+            .map(function (k) {
+              var v = sp.get(k);
+              return v ? k.replace('utm_', '') + ':' + v : '';
+            })
+            .filter(Boolean)
+            .join(' | ');
+        } catch (_e) {
+          return '';
+        }
+      };
+
+      var sizeNote = 'مقاس مرن قابل للتعديل بالـ Velcro (من الشهر 3 إلى الشهر 9 وبعد الولادة)';
       var payload = {
+        product: 'confort_maman',
+        id: eventId,
+        order_id: eventId,
         event_id: eventId,
+        purchase_event_id: eventId,
         fullName: validated.fullName,
+        full_name: validated.fullName,
         phone: validated.phone,
         city: validated.city,
         offer: offer.label,
+        pack: offer.label,
         qty: offer.qty,
+        q: offer.qty,
         price: offer.price,
-        fbp: getFbp(),
-        fbc: getFbc(),
+        size_note: sizeNote,
+        fbp: testFlag ? '' : getFbp(),
+        fbc: testFlag ? '' : getFbc(),
         user_agent: navigator.userAgent || '',
         source_url: window.location.href,
+        event_source_url: window.location.href,
         hp_website: honeypotInput ? String(honeypotInput.value || '') : '',
         is_test: testFlag,
+        src: testFlag ? 'test' : getUtmSummary(),
         timestamp: new Date().toISOString()
       };
 
