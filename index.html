@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
   <meta name="theme-color" content="#2E7D5B">
   <title>Confort Maman™ | حزام الدعم الطبي المريح للأمهات 3 في 1 — 179 درهم (توصيل مجاني والدفع عند الاستلام)</title>
   <meta name="description" content="حزام الدعم الطبي المريح للأمهات 3 في 1 من Confort Maman™ — قماش شبكي جيد التهوية ومقاس مرن قابل للتعديل بالـ Velcro من الشهر 3 إلى الشهر 9 وبعد الولادة. 179 درهم مع توصيل مجاني والدفع عند الاستلام لجميع مدن المغرب.">
@@ -196,6 +197,7 @@
           controls
           muted
           playsinline
+          webkit-playsinline
           preload="none"
           width="854"
           height="480"
@@ -302,6 +304,10 @@
             id="fullName"
             name="fullName"
             autocomplete="name"
+            autocorrect="off"
+            autocapitalize="words"
+            spellcheck="false"
+            enterkeyhint="next"
             placeholder="مثال: سلمى بنعلي"
             required
             aria-describedby="errFullName"
@@ -317,6 +323,10 @@
             name="phone"
             inputmode="tel"
             autocomplete="tel"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="next"
             dir="ltr"
             placeholder="06 XX XX XX XX"
             required
@@ -332,7 +342,12 @@
             id="city"
             name="city"
             list="moroccoCities"
+            dir="rtl"
             autocomplete="address-level2"
+            autocorrect="off"
+            autocapitalize="words"
+            spellcheck="false"
+            enterkeyhint="done"
             placeholder="الدار البيضاء، الرباط، مراكش..."
             required
             aria-describedby="errCity"
@@ -381,7 +396,7 @@
         </div>
 
         <!-- Honeypot Anti-Spam Field -->
-        <input type="text" id="hpWebsite" name="website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <input type="text" id="hpWebsite" name="website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" inert>
 
         <button type="submit" class="cta-btn submit-btn" id="submitBtn">
           <span class="spinner" aria-hidden="true"></span>

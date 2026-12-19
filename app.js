@@ -852,7 +852,11 @@
     viewport.addEventListener(
       'touchstart',
       function (e) {
-        if (!e.touches || e.touches.length !== 1) return;
+        if (!e.touches || e.touches.length !== 1) {
+          isTouching = false;
+          isHorizontal = null;
+          return;
+        }
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         lastDx = 0;
@@ -865,15 +869,24 @@
     viewport.addEventListener(
       'touchmove',
       function (e) {
-        if (!isTouching || !e.touches || e.touches.length !== 1) return;
+        if (!isTouching || !e.touches) return;
+        if (e.touches.length > 1) {
+          isTouching = false;
+          isHorizontal = null;
+          track.style.transition = '';
+          syncUI();
+          return;
+        }
         var dx = e.touches[0].clientX - startX;
         var dy = e.touches[0].clientY - startY;
+        var absDx = Math.abs(dx);
+        var absDy = Math.abs(dy);
 
         if (isHorizontal === null) {
-          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+          if (absDx > 6 && absDx > absDy) {
             isHorizontal = true;
             track.style.transition = 'none';
-          } else if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+          } else if (absDy > 6 && absDy >= absDx) {
             isHorizontal = false;
             return;
           } else {
@@ -977,6 +990,84 @@
     var pendingEventId = null;
     var pendingSignature = null;
 
+    var isIOS =
+      /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    function scrollIntoViewInstant(el, block) {
+      if (!el || typeof el.scrollIntoView !== 'function') return;
+      try {
+        el.scrollIntoView({ behavior: 'instant', block: block || 'nearest' });
+      } catch (_e1) {
+        try {
+          el.scrollIntoView({ behavior: 'auto', block: block || 'nearest' });
+        } catch (_e2) {}
+      }
+    }
+
+    function dismissKeyboard() {
+      try {
+        var active = document.activeElement;
+        if (
+          active &&
+          active !== document.body &&
+          typeof active.blur === 'function' &&
+          (form.contains(active) || /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName))
+        ) {
+          active.blur();
+        }
+      } catch (_e) {}
+    }
+
+    function isElementInVisualViewport(el) {
+      if (!el || typeof el.getBoundingClientRect !== 'function') return true;
+      var rect = el.getBoundingClientRect();
+      var vv = window.visualViewport;
+      var vh =
+        vv && vv.height ? vv.height : window.innerHeight || document.documentElement.clientHeight;
+      return rect.top >= 16 && rect.bottom <= vh - 20;
+    }
+
+    function focusFieldSafely(targetEl) {
+      if (!targetEl) return;
+      var keyboardAlreadyOpen =
+        document.activeElement &&
+        document.activeElement !== targetEl &&
+        /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+
+      try {
+        if (isIOS) {
+          if (keyboardAlreadyOpen) {
+            targetEl.focus({ preventScroll: true });
+            if (!isElementInVisualViewport(targetEl)) {
+              scrollIntoViewInstant(targetEl, 'center');
+            }
+          } else {
+            // Let iOS WKWebView perform its single native keyboard slide + scroll without JS smooth-scroll collision
+            targetEl.focus();
+            window.setTimeout(function () {
+              if (document.activeElement === targetEl && !isElementInVisualViewport(targetEl)) {
+                scrollIntoViewInstant(targetEl, 'nearest');
+              }
+            }, 340);
+          }
+        } else {
+          targetEl.focus({ preventScroll: true });
+          if (!isElementInVisualViewport(targetEl)) {
+            if (keyboardAlreadyOpen) {
+              scrollIntoViewInstant(targetEl, 'center');
+            } else {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }
+        }
+      } catch (_e) {
+        try {
+          targetEl.focus();
+        } catch (_e3) {}
+      }
+    }
+
     function getSelectedOffer() {
       var checked = form.querySelector('input[name="offer"]:checked');
       var rawVal = checked ? String(checked.value).trim() : '1';
@@ -1018,6 +1109,7 @@
 
     function showErrorBox(message, orderContext) {
       if (!orderErrorBox) return;
+      dismissKeyboard();
       if (orderErrorMsg) {
         orderErrorMsg.textContent = message;
       }
@@ -1026,9 +1118,13 @@
       }
       orderErrorBox.hidden = false;
       orderErrorBox.classList.add('is-visible');
-      try {
-        orderErrorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } catch (_e) {}
+      if (isIOS) {
+        scrollIntoViewInstant(orderErrorBox, 'nearest');
+      } else {
+        try {
+          orderErrorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (_e) {}
+      }
     }
 
     function setFieldError(inputEl, errorEl, message) {
@@ -1102,7 +1198,7 @@
 
     syncOfferUI();
 
-    // Live Arabic/Persian digit conversion on phone input + inline error clearing
+    // Live Arabic/Persian digit conversion on phone input + inline error clearing + Enter-key flow
     if (phoneInput) {
       phoneInput.addEventListener('input', function () {
         var converted = convertLocalizedDigits(phoneInput.value);
@@ -1119,6 +1215,21 @@
         hideErrorBox();
         resetPendingEventId();
       });
+
+      phoneInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          var conv = convertLocalizedDigits(phoneInput.value);
+          if (conv !== phoneInput.value) {
+            phoneInput.value = conv;
+          }
+          var norm = normalizeMoroccanPhone(phoneInput.value);
+          if (norm.valid) {
+            phoneInput.value = norm.normalized;
+          }
+          focusFieldSafely(cityInput);
+        }
+      });
     }
 
     if (fullNameInput) {
@@ -1127,6 +1238,13 @@
         hideErrorBox();
         resetPendingEventId();
       });
+
+      fullNameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          focusFieldSafely(phoneInput);
+        }
+      });
     }
 
     if (cityInput) {
@@ -1134,6 +1252,25 @@
         setFieldError(cityInput, errCity, '');
         hideErrorBox();
         resetPendingEventId();
+      });
+
+      cityInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          } else {
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          }
+        }
+      });
+    }
+
+    if (honeypotInput) {
+      honeypotInput.addEventListener('focus', function () {
+        try {
+          honeypotInput.blur();
+        } catch (_e) {}
       });
     }
 
@@ -1189,10 +1326,7 @@
       }
 
       if (firstInvalid) {
-        try {
-          firstInvalid.focus();
-          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } catch (_e) {}
+        focusFieldSafely(firstInvalid);
         return null;
       }
 
@@ -1223,6 +1357,7 @@
 
       hideErrorBox();
       resetSubmitState();
+      dismissKeyboard();
 
       form.hidden = true;
       form.classList.add('is-hidden');
@@ -1230,9 +1365,7 @@
       if (thankYouState) {
         thankYouState.hidden = false;
         thankYouState.classList.add('is-visible');
-        try {
-          thankYouState.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } catch (_e) {}
+        scrollIntoViewInstant(thankYouState, 'start');
       }
     }
 
@@ -1278,6 +1411,8 @@
 
       var validated = validateForm();
       if (!validated) return;
+
+      dismissKeyboard();
 
       var offer = validated.offer;
       var signature = [
