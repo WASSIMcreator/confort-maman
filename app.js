@@ -6,7 +6,9 @@
  *  2. Offer toggle (1 piece 179 DH / 2 pieces 299 DH) + live CTA price sync
  *  3. Moroccan phone normalization (Arabic/Persian numerals, +212/00212/212/9-digit) & inline validation
  *  4. Safe storage + early fbclid/_fbc capture + UUID v4 event_id with retry reuse
- *  5. Single-endpoint text/plain JSON POST to Google Apps Script + double-submit lock
+ *  5. Zero-loss order delivery: persistent pending queue (cm_pending_orders_v2 / cm_sent_orders_v2),
+ *     3-attempt verified fetch with backoff + keepalive + 20s timeout, pagehide/visibilitychange
+ *     sendBeacon safety net, and online/reload background queue recovery
  *  6. Instant browser Meta Pixel Purchase deduplicated via exact eventID
  *  7. Inline Thank You confirmation state (NEVER auto-redirects to WhatsApp) + network-failure WhatsApp fallback
  *  8. Accessible FAQ accordion
@@ -27,6 +29,8 @@
     PRODUCT_NAME: 'Confort Maman 3-in-1',
     PRODUCT_ID: 'confort-maman-3in1',
     REQUEST_TIMEOUT_MS: 20000,
+    MAX_RETRIES: 3,
+    RETRY_BACKOFF_MS: [900, 1800],
     OFFERS: {
       1: { qty: 1, label: '1 قطعة - 179 درهم', price: 179 },
       2: { qty: 2, label: '2 قطع - 299 درهم', price: 299 }
@@ -73,6 +77,421 @@
       } catch (_e2) {}
     }
   };
+
+  /* =========================================================================
+     ZERO-LOSS PERSISTENT ORDER QUEUE, RETRY TRANSPORT & BEACON SAFETY NET
+     ========================================================================= */
+  var PENDING_ORDERS_KEY = 'cm_pending_orders_v2';
+  var SENT_ORDERS_KEY = 'cm_sent_orders_v2';
+  var PENDING_QUEUE_MAX = 20;
+  var SENT_ORDERS_MAX = 50;
+  var RECOVERY_MAX_ATTEMPTS = 5;
+  var RECOVERY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+  var KEEPALIVE_MAX_BYTES = 64 * 1024;
+  var MAX_RETRIES = CONFIG.MAX_RETRIES || 3;
+  var RETRY_BACKOFF_MS = CONFIG.RETRY_BACKOFF_MS || [900, 1800];
+
+  var isFlushingQueue = false;
+  var activeSubmitEventId = null;
+
+  function getUtf8ByteLength(str) {
+    try {
+      if (typeof TextEncoder === 'function') {
+        return new TextEncoder().encode(str).length;
+      }
+    } catch (_e1) {}
+    try {
+      if (typeof Blob === 'function') {
+        return new Blob([str]).size;
+      }
+    } catch (_e2) {}
+    try {
+      return unescape(encodeURIComponent(str)).length;
+    } catch (_e3) {}
+    return String(str || '').length * 3;
+  }
+
+  function readPendingQueue() {
+    var raw = safeStorage.get(PENDING_ORDERS_KEY);
+    if (!raw) return [];
+    try {
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (entry) {
+        return (
+          entry &&
+          entry.payload &&
+          typeof entry.payload === 'object' &&
+          entry.payload.event_id
+        );
+      });
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function writePendingQueue(queue) {
+    var list = Array.isArray(queue) ? queue : [];
+    if (list.length > PENDING_QUEUE_MAX) {
+      list = list.slice(list.length - PENDING_QUEUE_MAX);
+    }
+    try {
+      safeStorage.set(PENDING_ORDERS_KEY, JSON.stringify(list));
+    } catch (_e) {}
+  }
+
+  function readSentOrders() {
+    var raw = safeStorage.get(SENT_ORDERS_KEY);
+    if (!raw) return [];
+    try {
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (id) {
+        return typeof id === 'string' && id.length > 0;
+      });
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function writeSentOrders(list) {
+    var ids = Array.isArray(list) ? list : [];
+    if (ids.length > SENT_ORDERS_MAX) {
+      ids = ids.slice(ids.length - SENT_ORDERS_MAX);
+    }
+    try {
+      safeStorage.set(SENT_ORDERS_KEY, JSON.stringify(ids));
+    } catch (_e) {}
+  }
+
+  function isOrderSent(eventId) {
+    if (!eventId) return false;
+    return readSentOrders().indexOf(String(eventId)) !== -1;
+  }
+
+  function removePendingOrder(eventId) {
+    if (!eventId) return;
+    var target = String(eventId);
+    var queue = readPendingQueue();
+    var next = queue.filter(function (entry) {
+      return !(entry && entry.payload && String(entry.payload.event_id) === target);
+    });
+    if (next.length !== queue.length) {
+      writePendingQueue(next);
+    }
+  }
+
+  function enqueuePendingOrder(payload) {
+    if (!payload || !payload.event_id) return;
+    var eventId = String(payload.event_id);
+    if (isOrderSent(eventId)) return;
+
+    var queue = readPendingQueue();
+    var now = Date.now();
+    var existingIdx = -1;
+
+    for (var i = 0; i < queue.length; i++) {
+      if (queue[i] && queue[i].payload && String(queue[i].payload.event_id) === eventId) {
+        existingIdx = i;
+        break;
+      }
+    }
+
+    if (existingIdx !== -1) {
+      queue[existingIdx] = {
+        payload: payload,
+        attempts: 0,
+        createdAt:
+          typeof queue[existingIdx].createdAt === 'number' ? queue[existingIdx].createdAt : now
+      };
+    } else {
+      queue.push({
+        payload: payload,
+        attempts: 0,
+        createdAt: now
+      });
+    }
+
+    writePendingQueue(queue);
+  }
+
+  function incrementPendingAttempt(eventId) {
+    if (!eventId) return;
+    var target = String(eventId);
+    var queue = readPendingQueue();
+    var changed = false;
+
+    for (var i = 0; i < queue.length; i++) {
+      if (queue[i] && queue[i].payload && String(queue[i].payload.event_id) === target) {
+        queue[i].attempts = (typeof queue[i].attempts === 'number' ? queue[i].attempts : 0) + 1;
+        changed = true;
+        break;
+      }
+    }
+
+    if (changed) {
+      writePendingQueue(queue);
+    }
+  }
+
+  function markOrderSent(eventId) {
+    if (!eventId) return;
+    var target = String(eventId);
+    removePendingOrder(target);
+
+    var sent = readSentOrders();
+    if (sent.indexOf(target) === -1) {
+      sent.push(target);
+      writeSentOrders(sent);
+    }
+  }
+
+  function postOrderVerified(payload) {
+    return new Promise(function (resolve, reject) {
+      var bodyStr;
+      try {
+        bodyStr = JSON.stringify(payload);
+      } catch (serializeErr) {
+        reject(serializeErr);
+        return;
+      }
+
+      var controller =
+        typeof window.AbortController === 'function' ? new window.AbortController() : null;
+      var timeoutId = null;
+
+      if (controller) {
+        timeoutId = window.setTimeout(function () {
+          try {
+            controller.abort();
+          } catch (_e) {}
+        }, CONFIG.REQUEST_TIMEOUT_MS);
+      }
+
+      var fetchOptions = {
+        method: 'POST',
+        redirect: 'follow',
+        headers: {
+          'Content-Type': 'text/plain;charset=UTF-8'
+        },
+        body: bodyStr
+      };
+
+      if (getUtf8ByteLength(bodyStr) < KEEPALIVE_MAX_BYTES) {
+        fetchOptions.keepalive = true;
+      }
+      if (controller) {
+        fetchOptions.signal = controller.signal;
+      }
+
+      var fetchPromise;
+      try {
+        fetchPromise = window.fetch(CONFIG.APPS_SCRIPT_URL, fetchOptions);
+      } catch (syncErr) {
+        if (timeoutId) window.clearTimeout(timeoutId);
+        reject(syncErr);
+        return;
+      }
+
+      fetchPromise
+        .then(function (res) {
+          if (timeoutId) window.clearTimeout(timeoutId);
+          if (!res.ok) {
+            throw new Error('HTTP_' + res.status);
+          }
+          return res.text();
+        })
+        .then(function (rawText) {
+          var data = null;
+          try {
+            data = JSON.parse(rawText);
+          } catch (_parseErr) {
+            throw new Error('INVALID_JSON');
+          }
+
+          if (!data || data.ok !== true) {
+            throw new Error((data && data.error) || 'SERVER_REJECTED');
+          }
+
+          resolve(data);
+        })
+        .catch(function (err) {
+          if (timeoutId) window.clearTimeout(timeoutId);
+          reject(err);
+        });
+    });
+  }
+
+  function delayMs(ms) {
+    return new Promise(function (resolve) {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  function submitOrderWithRetries(payload, onRetry) {
+    function runAttempt(attempt) {
+      if (attempt > 0 && typeof onRetry === 'function') {
+        try {
+          onRetry(attempt);
+        } catch (_cbErr) {}
+      }
+
+      return postOrderVerified(payload).catch(function (err) {
+        var isValidationErr = err && err.message === 'validation_failed';
+        var canRetry = !isValidationErr && attempt + 1 < MAX_RETRIES;
+
+        if (canRetry) {
+          var wait =
+            RETRY_BACKOFF_MS[attempt] !== undefined
+              ? RETRY_BACKOFF_MS[attempt]
+              : RETRY_BACKOFF_MS[RETRY_BACKOFF_MS.length - 1] || 1800;
+          return delayMs(wait).then(function () {
+            return runAttempt(attempt + 1);
+          });
+        }
+
+        throw err;
+      });
+    }
+
+    return runAttempt(0);
+  }
+
+  function sendOrderBeacon(payload) {
+    if (!payload || !payload.event_id) return false;
+    var eventId = String(payload.event_id);
+    if (isOrderSent(eventId)) return false;
+
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        var bodyStr = JSON.stringify(payload);
+        var beaconData =
+          typeof Blob === 'function'
+            ? new Blob([bodyStr], { type: 'text/plain;charset=UTF-8' })
+            : bodyStr;
+        return navigator.sendBeacon(CONFIG.APPS_SCRIPT_URL, beaconData);
+      }
+    } catch (_e) {}
+    return false;
+  }
+
+  function flushPendingBeacons() {
+    var queue = readPendingQueue();
+    if (!queue.length) return;
+
+    var now = Date.now();
+    for (var i = 0; i < queue.length; i++) {
+      var entry = queue[i];
+      if (!entry || !entry.payload || !entry.payload.event_id) continue;
+      var eid = String(entry.payload.event_id);
+      if (isOrderSent(eid)) continue;
+
+      var createdAt = typeof entry.createdAt === 'number' ? entry.createdAt : now;
+      if (now - createdAt >= RECOVERY_MAX_AGE_MS) continue;
+
+      sendOrderBeacon(entry.payload);
+    }
+  }
+
+  function flushPendingQueue() {
+    if (isFlushingQueue) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return;
+      }
+    } catch (_e) {}
+
+    var queue = readPendingQueue();
+    if (!queue.length) return;
+
+    var now = Date.now();
+    var eligible = [];
+    var kept = [];
+
+    for (var i = 0; i < queue.length; i++) {
+      var entry = queue[i];
+      if (!entry || !entry.payload || !entry.payload.event_id) continue;
+      var eid = String(entry.payload.event_id);
+
+      // Remove already-confirmed entries
+      if (isOrderSent(eid)) continue;
+
+      var createdAt = typeof entry.createdAt === 'number' ? entry.createdAt : now;
+      var age = now - createdAt;
+      var attempts = typeof entry.attempts === 'number' ? entry.attempts : 0;
+
+      // Drop stale entries older than 24h
+      if (age >= RECOVERY_MAX_AGE_MS) continue;
+
+      kept.push(entry);
+
+      if (attempts < RECOVERY_MAX_ATTEMPTS && eid !== activeSubmitEventId) {
+        eligible.push(entry);
+      }
+    }
+
+    if (kept.length !== queue.length) {
+      writePendingQueue(kept);
+    }
+
+    if (!eligible.length) return;
+
+    isFlushingQueue = true;
+
+    var chain = Promise.resolve();
+    eligible.forEach(function (entry) {
+      chain = chain.then(function () {
+        var eid = String(entry.payload.event_id);
+        if (isOrderSent(eid) || eid === activeSubmitEventId) {
+          return;
+        }
+        try {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            return;
+          }
+        } catch (_e) {}
+
+        incrementPendingAttempt(eid);
+
+        return postOrderVerified(entry.payload)
+          .then(function (data) {
+            var confirmedId = data && data.event_id ? String(data.event_id) : eid;
+            markOrderSent(eid);
+            if (confirmedId !== eid) {
+              markOrderSent(confirmedId);
+            }
+          })
+          .catch(function () {
+            // Keep unconfirmed order in queue for future recovery
+          });
+      });
+    });
+
+    chain.then(
+      function () {
+        isFlushingQueue = false;
+      },
+      function () {
+        isFlushingQueue = false;
+      }
+    );
+  }
+
+  function initOrderRecoveryListeners() {
+    window.addEventListener('pagehide', function () {
+      flushPendingBeacons();
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        flushPendingBeacons();
+      }
+    });
+
+    window.addEventListener('online', function () {
+      flushPendingQueue();
+    });
+  }
 
   /* =========================================================================
      ATTRIBUTION, COOKIES & UUID HELPERS
@@ -919,6 +1338,9 @@
         qty: offer.qty,
         q: offer.qty,
         price: offer.price,
+        total: offer.price,
+        totalPrice: offer.price,
+        amount: offer.price,
         size_note: sizeNote,
         fbp: testFlag ? '' : getFbp(),
         fbc: testFlag ? '' : getFbc(),
@@ -931,51 +1353,25 @@
         timestamp: new Date().toISOString()
       };
 
-      var controller =
-        typeof window.AbortController === 'function' ? new window.AbortController() : null;
-      var timeoutId = null;
-      if (controller) {
-        timeoutId = window.setTimeout(function () {
-          try {
-            controller.abort();
-          } catch (_e) {}
-        }, CONFIG.REQUEST_TIMEOUT_MS);
-      }
+      // Persist unconfirmed order into cm_pending_orders_v2 BEFORE firing fetch
+      enqueuePendingOrder(payload);
+      activeSubmitEventId = eventId;
 
-      var fetchOptions = {
-        method: 'POST',
-        redirect: 'follow',
-        headers: {
-          'Content-Type': 'text/plain;charset=UTF-8'
-        },
-        body: JSON.stringify(payload)
-      };
-      if (controller) {
-        fetchOptions.signal = controller.signal;
-      }
-
-      window
-        .fetch(CONFIG.APPS_SCRIPT_URL, fetchOptions)
-        .then(function (res) {
-          if (timeoutId) window.clearTimeout(timeoutId);
-          if (!res.ok) {
-            throw new Error('HTTP_' + res.status);
-          }
-          return res.text();
-        })
-        .then(function (rawText) {
-          var data = null;
-          try {
-            data = JSON.parse(rawText);
-          } catch (_parseErr) {
-            throw new Error('INVALID_JSON');
-          }
-
-          if (!data || data.ok !== true) {
-            throw new Error((data && data.error) || 'SERVER_REJECTED');
-          }
+      submitOrderWithRetries(payload, function () {
+        if (submitBtnText) {
+          submitBtnText.textContent = 'جاري إعادة المحاولة...';
+        }
+      })
+        .then(function (data) {
+          activeSubmitEventId = null;
 
           var confirmedEventId = data.event_id || eventId;
+
+          // Remove from pending queue and record in cm_sent_orders_v2 immediately
+          markOrderSent(eventId);
+          if (confirmedEventId !== eventId) {
+            markOrderSent(confirmedEventId);
+          }
 
           // Fire browser Meta Pixel Purchase IMMEDIATELY (deduplicated with CAPI via eventID)
           // - Skipped for honeypot-filtered requests and ?test=1 sessions
@@ -1009,9 +1405,17 @@
           showThankYouState(validated, confirmedEventId);
         })
         .catch(function (err) {
-          if (timeoutId) window.clearTimeout(timeoutId);
+          activeSubmitEventId = null;
 
-          // Unlock form for clean retry with the exact same event_id
+          var isValidationErr = err && err.message === 'validation_failed';
+          if (isValidationErr) {
+            removePendingOrder(eventId);
+          } else {
+            // Keep order in cm_pending_orders_v2 and fire a last-resort sendBeacon
+            sendOrderBeacon(payload);
+          }
+
+          // Unlock form for clean manual retry with the exact same event_id
           resetSubmitState();
 
           var isTimeout = err && err.name === 'AbortError';
@@ -1068,6 +1472,8 @@
     initCarousel();
     initOrderFlow();
     initFaqAccordion();
+    initOrderRecoveryListeners();
+    flushPendingQueue();
   }
 
   if (document.readyState === 'loading') {

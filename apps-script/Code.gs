@@ -4,30 +4,38 @@
  * ============================================================================
  *
  * Architecture: Backup-First, Dispatch-Second
- *  - STEP 1: Persist order into Google Sheet ('Confort_Maman_Orders') under
- *            ScriptLock with CacheService + Column B Event_ID deduplication.
+ *  - STEP 1: Persist order into Google Sheet ('Confort_Maman_Orders') with
+ *            3-layer deduplication (Pre-lock CacheService -> ScriptLock 10s ->
+ *            Post-lock CacheService + Column B Event_ID scan) + flush().
  *  - STEP 2: Dispatch Telegram order alert AND instant Meta CAPI Purchase
  *            (deduplicated with browser Meta Pixel via identical event_id)
  *            in isolated try/catch blocks, with Telegram error alerts on failure.
  *
- * SETUP INSTRUCTIONS (New Clean Google Sheet):
- *  1. Create a new blank Google Sheet (e.g. "Confort Maman COD Orders").
- *  2. Open Extensions -> Apps Script, delete default code, paste this file, Save.
- *  3. Open Project Settings (gear icon) -> Script Properties -> Add properties:
+ * SETUP INSTRUCTIONS (Dedicated Clean Google Sheet 15...):
+ *  1. Open your Google Sheet (ID starting with 15...) -> Extensions -> Apps Script.
+ *     Delete default code, paste this file, Save.
+ *  2. Open Project Settings (gear icon) -> Script Properties -> Add properties:
  *       - TELEGRAM_BOT_TOKEN   : Bot token from @BotFather
  *       - TELEGRAM_CHAT_ID     : Target chat / group / channel ID
  *       - META_CAPI_TOKEN      : Meta Conversions API System User Access Token
  *       - META_PIXEL_ID        : (Optional) Defaults to '1521469313162842'
  *       - META_TEST_EVENT_CODE : (Optional) e.g. 'TEST12345' for Events Manager Test Events
- *       - SPREADSHEET_ID       : (Optional) Only needed if deployed as standalone script
- *  4. Deploy -> New deployment -> Type: Web app
+ *       - SPREADSHEET_ID       : (Optional) Paste your Sheet 15... ID here (or in
+ *                                DEFAULT_SPREADSHEET_ID below), or leave blank if bound.
+ *  3. Deploy -> New deployment -> Type: Web app
  *       - Execute as: Me
  *       - Who has access: Anyone
- *     Copy the resulting `/exec` Web App URL into `app.js` -> `CONFIG.APPS_SCRIPT_URL`.
- *  5. Run `testTelegramAlert()` and `testErrorAlert()` from the Apps Script IDE
- *     to authorize permissions and verify Telegram notifications.
+ *     Verify in browser by visiting `<WEB_APP_URL>?action=health` and confirming
+ *     `"prices":{"1":179,"2":299}`.
+ *  4. Copy the resulting `/exec` Web App URL into `app.js` -> `CONFIG.APPS_SCRIPT_URL`.
+ *  5. Run `testSheetConnection()`, `testTelegramAlert()`, and `testErrorAlert()`
+ *     from the Apps Script IDE to authorize permissions and verify delivery.
  * ============================================================================
  */
+
+// Optional: paste your Sheet 15... ID here or in Script Properties (`SPREADSHEET_ID`),
+// or leave blank when this script is bound directly to the target Google Sheet.
+var DEFAULT_SPREADSHEET_ID = '';
 
 var SHEET_NAME = 'Confort_Maman_Orders';
 var SHEET_HEADERS = [
@@ -49,9 +57,13 @@ var PRODUCT_NAME = 'Confort Maman 3-in-1';
 var PRODUCT_ID = 'confort-maman-3in1';
 var DEDUP_CACHE_TTL_SECONDS = 21600; // 6 hours
 
+// Strict server-enforced COD pricing (MAD / DH)
+var PRICE_1X = 179;
+var PRICE_2X = 299;
+
 var OFFERS = {
-  1: { qty: 1, label: '1 قطعة - 179 درهم', price: 179 },
-  2: { qty: 2, label: '2 قطع - 299 درهم', price: 299 }
+  1: { qty: 1, label: '1 قطعة - ' + PRICE_1X + ' درهم', price: PRICE_1X },
+  2: { qty: 2, label: '2 قطع - ' + PRICE_2X + ' درهم', price: PRICE_2X }
 };
 
 /* ============================================================================
@@ -66,7 +78,7 @@ function getConfig_() {
     metaPixelId: String(props.getProperty('META_PIXEL_ID') || DEFAULT_META_PIXEL_ID).trim(),
     metaCapiToken: String(props.getProperty('META_CAPI_TOKEN') || '').trim(),
     metaTestEventCode: String(props.getProperty('META_TEST_EVENT_CODE') || '').trim(),
-    spreadsheetId: String(props.getProperty('SPREADSHEET_ID') || '').trim()
+    spreadsheetId: String(props.getProperty('SPREADSHEET_ID') || DEFAULT_SPREADSHEET_ID || '').trim()
   };
 }
 
@@ -75,7 +87,7 @@ function getConfig_() {
  * ============================================================================ */
 
 /**
- * Health check endpoint (GET)
+ * Health check endpoint (GET, e.g. ?action=health)
  */
 function doGet(_e) {
   var cfg = getConfig_();
@@ -83,6 +95,8 @@ function doGet(_e) {
     ok: true,
     service: 'confort-maman-cod',
     sheet: SHEET_NAME,
+    hasSpreadsheetId: Boolean(cfg.spreadsheetId),
+    prices: { 1: PRICE_1X, 2: PRICE_2X },
     pixelId: cfg.metaPixelId,
     hasTelegram: Boolean(cfg.telegramBotToken && cfg.telegramChatId),
     hasCapi: Boolean(cfg.metaPixelId && cfg.metaCapiToken),
@@ -217,17 +231,20 @@ function doPost(e) {
  * ============================================================================ */
 
 function getTargetSpreadsheet_(cfg) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss && cfg && cfg.spreadsheetId) {
-    ss = SpreadsheetApp.openById(cfg.spreadsheetId);
+  var spreadsheetId = cfg && cfg.spreadsheetId ? String(cfg.spreadsheetId).trim() : '';
+  if (spreadsheetId) {
+    return SpreadsheetApp.openById(spreadsheetId);
   }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
-    throw new Error('No active spreadsheet found. Bind script to Google Sheet or set SPREADSHEET_ID.');
+    throw new Error(
+      'No target spreadsheet found. Set SPREADSHEET_ID (Script Property or DEFAULT_SPREADSHEET_ID) or bind this script to your Google Sheet.'
+    );
   }
   return ss;
 }
 
-function getOrCreateOrdersSheet_(cfg) {
+function getOrCreateSheet_(cfg) {
   var ss = getTargetSpreadsheet_(cfg);
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
@@ -243,7 +260,24 @@ function getOrCreateOrdersSheet_(cfg) {
   return sheet;
 }
 
+/**
+ * 3-Layer Deduplicated Backup-First Sheet Persistence:
+ *  Layer 1: Pre-lock CacheService fast-path (blocks rapid fetch + sendBeacon + retry duplicates with zero lock wait)
+ *  Layer 2: LockService.getScriptLock() 10s (serializes simultaneous fetch + sendBeacon arrivals)
+ *  Layer 3: Post-lock CacheService re-check + Authoritative Column B Event_ID scan
+ */
 function backupOrderToSheet_(order, cfg) {
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'cm_evt_' + order.eventId;
+
+  // Layer 1: Pre-lock CacheService fast deduplication
+  try {
+    if (cache.get(cacheKey)) {
+      return { ok: true, duplicate: true, rowIndex: -1 };
+    }
+  } catch (_preCacheErr) {}
+
+  // Layer 2: Acquire ScriptLock (10s) to serialize concurrent dual-transport requests
   var lock = LockService.getScriptLock();
   var hasLock = false;
 
@@ -253,17 +287,16 @@ function backupOrderToSheet_(order, cfg) {
       throw new Error('Could not acquire ScriptLock within 10000ms');
     }
 
-    var cache = CacheService.getScriptCache();
-    var cacheKey = 'cm_evt_' + order.eventId;
+    // Layer 3A: Post-lock CacheService re-check (catches request queued behind winner)
+    try {
+      if (cache.get(cacheKey)) {
+        return { ok: true, duplicate: true, rowIndex: -1 };
+      }
+    } catch (_postCacheErr) {}
 
-    // Fast deduplication via CacheService
-    if (cache.get(cacheKey)) {
-      return { ok: true, duplicate: true, rowIndex: -1 };
-    }
+    var sheet = getOrCreateSheet_(cfg);
 
-    var sheet = getOrCreateOrdersSheet_(cfg);
-
-    // Authoritative deduplication by scanning Column B (Event_ID)
+    // Layer 3B: Authoritative deduplication by scanning Column B (Event_ID) bottom-up
     var lastRow = sheet.getLastRow();
     if (lastRow >= 2) {
       var existingIds = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
@@ -318,7 +351,7 @@ function updateRowNotes_(rowIndex, eventId, noteText, cfg) {
     hasLock = lock.tryLock(5000);
     if (!hasLock) return;
 
-    var sheet = getOrCreateOrdersSheet_(cfg);
+    var sheet = getOrCreateSheet_(cfg);
     var rowEventId = String(sheet.getRange(rowIndex, 2).getValue() || '').trim();
     if (rowEventId === eventId) {
       sheet.getRange(rowIndex, 9).setValue(safeCell_(noteText));
@@ -601,40 +634,96 @@ function sendTelegramErrorAlert_(stepName, errorReason, rawPayload) {
  * PARSING, VALIDATION & NORMALIZATION HELPERS
  * ============================================================================ */
 
+/**
+ * Parses incoming POST requests from:
+ *  - fetch() with text/plain;charset=UTF-8 JSON
+ *  - navigator.sendBeacon() with Blob (text/plain or application/json)
+ *  - application/json
+ *  - application/x-www-form-urlencoded / multipart form parameters
+ */
 function parseIncomingRequest_(e) {
   var rawPayload = '';
-  if (e && e.postData && typeof e.postData.contents === 'string') {
-    rawPayload = e.postData.contents;
+  if (e && e.postData) {
+    if (typeof e.postData.contents === 'string') {
+      rawPayload = e.postData.contents;
+    } else if (typeof e.postData.getDataAsString === 'function') {
+      try {
+        rawPayload = String(e.postData.getDataAsString() || '');
+      } catch (_readErr) {}
+    }
   }
 
-  if (rawPayload && rawPayload.trim()) {
-    var parsedJson = safeJsonParse_(rawPayload);
-    if (parsedJson && typeof parsedJson === 'object') {
+  // Strip optional UTF-8 BOM
+  var trimmedRaw = rawPayload.replace(/^\uFEFF/, '').trim();
+  if (trimmedRaw) {
+    var parsedJson = safeJsonParse_(trimmedRaw);
+    if (parsedJson && typeof parsedJson === 'object' && !Array.isArray(parsedJson)) {
       return { rawPayload: rawPayload, data: parsedJson };
     }
   }
 
-  // Fallback for URL-encoded or form submissions
+  // Fallback for URL-encoded or form submissions (including payload=<json> field)
   if (e && e.parameter && Object.keys(e.parameter).length > 0) {
+    if (typeof e.parameter.payload === 'string' && e.parameter.payload.trim()) {
+      var nestedJson = safeJsonParse_(e.parameter.payload.trim());
+      if (nestedJson && typeof nestedJson === 'object' && !Array.isArray(nestedJson)) {
+        return { rawPayload: e.parameter.payload, data: nestedJson };
+      }
+    }
     var fallbackRaw = rawPayload || JSON.stringify(e.parameter);
     return { rawPayload: fallbackRaw, data: e.parameter };
+  }
+
+  // Secondary fallback: parse raw application/x-www-form-urlencoded string if e.parameter was empty
+  if (trimmedRaw && trimmedRaw.indexOf('=') !== -1) {
+    var formObj = parseFormUrlEncoded_(trimmedRaw);
+    if (formObj && Object.keys(formObj).length > 0) {
+      if (typeof formObj.payload === 'string' && formObj.payload.trim()) {
+        var formNestedJson = safeJsonParse_(formObj.payload.trim());
+        if (formNestedJson && typeof formNestedJson === 'object' && !Array.isArray(formNestedJson)) {
+          return { rawPayload: formObj.payload, data: formNestedJson };
+        }
+      }
+      return { rawPayload: rawPayload, data: formObj };
+    }
   }
 
   return { rawPayload: rawPayload, data: null };
 }
 
+function parseFormUrlEncoded_(qs) {
+  var out = {};
+  var pairs = String(qs || '').split('&');
+  for (var i = 0; i < pairs.length; i++) {
+    var pair = pairs[i];
+    if (!pair) continue;
+    var eqIdx = pair.indexOf('=');
+    var k = eqIdx === -1 ? pair : pair.substring(0, eqIdx);
+    var v = eqIdx === -1 ? '' : pair.substring(eqIdx + 1);
+    try {
+      k = decodeURIComponent(k.replace(/\+/g, ' '));
+      v = decodeURIComponent(v.replace(/\+/g, ' '));
+    } catch (_decErr) {}
+    if (k) out[k] = v;
+  }
+  return out;
+}
+
 function validateAndNormalizeOrder_(raw) {
   var errors = [];
 
-  var rawEventId = sanitizeSingleLine_(raw.event_id || raw.eventId || '', 128);
+  var rawEventId = sanitizeSingleLine_(
+    raw.event_id || raw.eventId || raw.purchase_event_id || raw.order_id || raw.orderId || raw.id || '',
+    128
+  );
   var eventId = rawEventId || Utilities.getUuid();
 
-  var fullName = sanitizeSingleLine_(raw.fullName || raw.name || '', 120);
+  var fullName = sanitizeSingleLine_(raw.fullName || raw.full_name || raw.name || '', 120);
   if (fullName.length < 2) {
     errors.push('fullName_required');
   }
 
-  var phone = normalizeMoroccanPhone_(raw.phone || raw.telephone || '');
+  var phone = normalizeMoroccanPhone_(raw.phone || raw.telephone || raw.tel || '');
   if (!phone.valid) {
     errors.push('invalid_moroccan_phone');
   }
@@ -644,24 +733,37 @@ function validateAndNormalizeOrder_(raw) {
     errors.push('city_required');
   }
 
-  // Server-verified quantity, offer label, and price (never blindly trust client price)
-  var qtyNum = parseInt(raw.qty, 10);
+  // Server-enforced quantity, offer label, and strict 179/299 DH price (never trust client price)
+  var rawQty =
+    raw.qty !== undefined && raw.qty !== null && String(raw.qty).trim() !== ''
+      ? raw.qty
+      : raw.q;
+  var qtyNum = parseInt(convertLocalizedDigits_(String(rawQty === undefined || rawQty === null ? '' : rawQty)), 10);
   if (qtyNum !== 1 && qtyNum !== 2) {
-    var rawOfferStr = String(raw.offer || '');
-    qtyNum = rawOfferStr.indexOf('299') !== -1 || rawOfferStr.trim().charAt(0) === '2' ? 2 : 1;
+    var rawOfferStr = convertLocalizedDigits_(String(raw.offer || raw.pack || '')).trim();
+    qtyNum =
+      rawOfferStr.indexOf(String(PRICE_2X)) !== -1 ||
+      rawOfferStr.charAt(0) === '2' ||
+      /\b2\s*(x|pcs|pieces|قطعتين|قطع)\b/i.test(rawOfferStr)
+        ? 2
+        : 1;
   }
   var offerObj = OFFERS[qtyNum] || OFFERS[1];
 
   var fbp = sanitizeSingleLine_(raw.fbp || '', 200);
   var fbc = sanitizeSingleLine_(raw.fbc || '', 500);
   var userAgent = sanitizeSingleLine_(raw.user_agent || raw.userAgent || '', 500);
-  var sourceUrl = sanitizeSingleLine_(raw.source_url || raw.sourceUrl || '', 2000);
+  var sourceUrl = sanitizeSingleLine_(
+    raw.source_url || raw.event_source_url || raw.sourceUrl || '',
+    2000
+  );
 
   var isTest =
     raw.is_test === true ||
     raw.is_test === 'true' ||
     raw.is_test === '1' ||
     raw.is_test === 1 ||
+    String(raw.src || '').trim().toLowerCase() === 'test' ||
     isTestName_(fullName);
 
   if (errors.length > 0) {
@@ -852,6 +954,25 @@ function jsonResponse_(obj) {
  * ============================================================================ */
 
 /**
+ * Verifies Google Sheet connection (SPREADSHEET_ID or active bound sheet)
+ * and ensures the 'Confort_Maman_Orders' tab + header row exist.
+ */
+function testSheetConnection() {
+  var cfg = getConfig_();
+  var sheet = getOrCreateSheet_(cfg);
+  var info = {
+    ok: true,
+    spreadsheetName: sheet.getParent().getName(),
+    spreadsheetId: sheet.getParent().getId(),
+    sheetName: sheet.getName(),
+    lastRow: sheet.getLastRow(),
+    prices: { 1: PRICE_1X, 2: PRICE_2X }
+  };
+  Logger.log('testSheetConnection result: ' + JSON.stringify(info));
+  return info;
+}
+
+/**
  * Sends a test order notification to Telegram using current Script Properties.
  */
 function testTelegramAlert() {
@@ -883,7 +1004,7 @@ function testErrorAlert() {
     phone: '0612345678',
     city: 'Casablanca',
     qty: 1,
-    price: 179
+    price: PRICE_1X
   });
 
   var ok = sendTelegramErrorAlert_(
