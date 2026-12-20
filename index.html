@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="format-detection" content="telephone=no">
   <meta name="theme-color" content="#2E7D5B">
-  <title>Confort Maman™ | حزام الدعم الطبي المريح للأمهات 3 في 1 — 179 درهم (توصيل مجاني والدفع عند الاستلام)</title>
-  <meta name="description" content="حزام الدعم الطبي المريح للأمهات 3 في 1 من Confort Maman™ — قماش شبكي جيد التهوية ومقاس مرن قابل للتعديل بالـ Velcro من الشهر 3 إلى الشهر 9 وبعد الولادة. 179 درهم مع توصيل مجاني والدفع عند الاستلام لجميع مدن المغرب.">
+  <title>Confort Maman™ | حزام الدعم المريح للأمهات 3 في 1 — 179 درهم (توصيل مجاني والدفع عند الاستلام)</title>
+  <meta name="description" content="حزام الدعم المريح للأمهات 3 في 1 من Confort Maman™ — قماش شبكي جيد التهوية ومقاس مرن قابل للتعديل بالـ Velcro لراحة وثبات لطيف طوال اليوم. 179 درهم مع توصيل مجاني والدفع عند الاستلام لجميع مدن المغرب.">
 
   <!-- Open Graph -->
   <meta property="og:type" content="product">
   <meta property="og:locale" content="ar_MA">
   <meta property="og:url" content="https://confort-maman.pages.dev/">
-  <meta property="og:title" content="Confort Maman™ | حزام الدعم الطبي المريح للأمهات 3 في 1 — 179 درهم">
-  <meta property="og:description" content="قماش شبكي جيد التهوية ومقاس مرن قابل للتعديل بالـ Velcro من الشهر 3 إلى الشهر 9 وبعد الولادة. توصيل مجاني والدفع عند الاستلام في جميع مدن المغرب.">
+  <meta property="og:title" content="Confort Maman™ | حزام الدعم المريح للأمهات 3 في 1 — 179 درهم">
+  <meta property="og:description" content="قماش شبكي جيد التهوية ومقاس مرن قابل للتعديل بالـ Velcro لراحة وثبات لطيف طوال اليوم. توصيل مجاني والدفع عند الاستلام في جميع مدن المغرب.">
   <meta property="og:image" content="https://confort-maman.pages.dev/assets/og-real.jpg">
 
   <!-- Google Fonts: Cairo + Tajawal (non-blocking with display=swap) -->
@@ -29,10 +29,12 @@
   <link rel="stylesheet" href="./styles.css">
   <script src="./app.js" defer></script>
 
-  <!-- Meta Pixel (1521469313162842 — auto-disabled on ?test=1) -->
+  <!-- Meta Pixel (1521469313162842 — production domain only, auto-disabled on ?test=1 & preview URLs) -->
   <script>
     (function () {
       var PIXEL_ID = '1521469313162842';
+      var ALLOWED_HOSTS = ['confort-maman.pages.dev'];
+      if (ALLOWED_HOSTS.indexOf((window.location.hostname || '').toLowerCase()) === -1) return;
       if (/[?&]test=1(?:&|$)/i.test(window.location.search || '')) return;
       !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
@@ -51,9 +53,11 @@
     })();
   </script>
 
-  <!-- Microsoft Clarity (Project: Comfort mama — auto-disabled on ?test=1) -->
+  <!-- Microsoft Clarity (Project: Comfort mama — production domain only, auto-disabled on ?test=1) -->
   <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
+      var ALLOWED_HOSTS = ['confort-maman.pages.dev'];
+      if (ALLOWED_HOSTS.indexOf((window.location.hostname || '').toLowerCase()) === -1) return;
       if (/[?&]test=1(?:&|$)/i.test(window.location.search || '')) return;
       c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
       t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
@@ -76,31 +80,31 @@
   <main class="page-main">
     <!-- 1. Hero Section -->
     <section class="hero" aria-labelledby="heroTitle">
-      <h1 id="heroTitle" class="hero-title">تخلّصي من آلام الظهر وثقل الحمل براحة وأمان</h1>
-      <p class="hero-sub">حزام الدعم الطبي 3 في 1 للأمهات — مصنوع من قماش شبكي جيد التهوية ليمنحك ثباتاً لطيفاً طوال اليوم.</p>
+      <h1 id="heroTitle" class="hero-title">راحة يومية وثبات لطيف للأمهات طوال اليوم</h1>
+      <p class="hero-sub">حزام الدعم المريح 3 في 1 للأمهات — مصنوع من قماش شبكي جيد التهوية ليمنحك خفة وثباتاً مريحاً أثناء الحركة والوقوف.</p>
 
       <!-- Swipeable Product Carousel -->
-      <div class="carousel" id="productCarousel" role="region" aria-roledescription="carousel" aria-label="صور حزام الدعم الطبي Confort Maman">
+      <div class="carousel" id="productCarousel" role="region" aria-roledescription="carousel" aria-label="صور حزام الدعم المريح Confort Maman">
         <div class="carousel-stage">
           <div class="carousel-viewport" dir="ltr">
             <div class="carousel-track" id="carouselTrack">
               <div class="carousel-slide">
                 <picture>
                   <source srcset="./assets/hero-real.webp" type="image/webp">
-                  <img src="./assets/og-real.jpg" width="720" height="720" fetchpriority="high" decoding="async" alt="حزام الدعم الطبي المريح للأمهات 3 في 1 من Confort Maman أثناء الارتداء">
+                  <img src="./assets/og-real.jpg" width="720" height="720" fetchpriority="high" decoding="async" alt="حزام الدعم المريح للأمهات 3 في 1 من Confort Maman أثناء الارتداء">
                 </picture>
               </div>
               <div class="carousel-slide">
-                <img src="./assets/part-belly.webp" width="720" height="720" loading="lazy" decoding="async" alt="القطعة الأولى: حامل أسفل البطن المبطن لرفع ثقل الحمل بلطف وتخفيف الضغط">
+                <img src="./assets/part-belly.webp" width="720" height="720" loading="lazy" decoding="async" alt="القطعة الأولى: القطعة السفلية المبطنة لثبات لطيف وراحة يومية">
               </div>
               <div class="carousel-slide">
-                <img src="./assets/part-mesh.webp" width="720" height="720" loading="lazy" decoding="async" alt="القطعة الثانية: حزام الظهر الشبكي العريض جيد التهوية لمنع التعرق ودعم أسفل الظهر">
+                <img src="./assets/part-mesh.webp" width="720" height="720" loading="lazy" decoding="async" alt="القطعة الثانية: الحزام الخلفي الشبكي العريض جيد التهوية لراحة طوال اليوم">
               </div>
               <div class="carousel-slide">
                 <img src="./assets/part-strap-held.webp" width="720" height="720" loading="lazy" decoding="async" alt="القطعة الثالثة: شريط التثبيت العلوي القابل للتعديل بالـ Velcro">
               </div>
               <div class="carousel-slide">
-                <img src="./assets/part-top-strap.webp" width="720" height="720" loading="lazy" decoding="async" alt="الشكل الكامل لحزام الدعم الطبي 3 في 1 بعد تركيب القطع الثلاث">
+                <img src="./assets/part-top-strap.webp" width="720" height="720" loading="lazy" decoding="async" alt="الشكل الكامل لحزام الدعم المريح 3 في 1 بعد تركيب القطع الثلاث">
               </div>
             </div>
           </div>
@@ -127,11 +131,11 @@
           <button type="button" class="carousel-thumb is-active" data-slide="0" aria-label="عرض الصورة الرئيسية للحزام أثناء الارتداء" aria-current="true">
             <img src="./assets/hero-real.webp" width="72" height="72" decoding="async" alt="الحزام أثناء الارتداء">
           </button>
-          <button type="button" class="carousel-thumb" data-slide="1" aria-label="عرض القطعة الأولى: حامل أسفل البطن">
-            <img src="./assets/part-belly.webp" width="72" height="72" loading="lazy" decoding="async" alt="حامل أسفل البطن">
+          <button type="button" class="carousel-thumb" data-slide="1" aria-label="عرض القطعة الأولى: القطعة السفلية المبطنة">
+            <img src="./assets/part-belly.webp" width="72" height="72" loading="lazy" decoding="async" alt="القطعة السفلية المبطنة">
           </button>
-          <button type="button" class="carousel-thumb" data-slide="2" aria-label="عرض القطعة الثانية: حزام الظهر الشبكي">
-            <img src="./assets/part-mesh.webp" width="72" height="72" loading="lazy" decoding="async" alt="حزام الظهر الشبكي">
+          <button type="button" class="carousel-thumb" data-slide="2" aria-label="عرض القطعة الثانية: الحزام الخلفي الشبكي">
+            <img src="./assets/part-mesh.webp" width="72" height="72" loading="lazy" decoding="async" alt="الحزام الخلفي الشبكي">
           </button>
           <button type="button" class="carousel-thumb" data-slide="3" aria-label="عرض القطعة الثالثة: شريط التثبيت العلوي">
             <img src="./assets/part-strap-held.webp" width="72" height="72" loading="lazy" decoding="async" alt="شريط التثبيت العلوي">
@@ -151,7 +155,7 @@
         </div>
 
         <div class="size-note-banner">
-          مقاس مرن قابل للتعديل بالـ Velcro — من الشهر 3 إلى الشهر 9 وبعد الولادة
+          مقاس مرن قابل للتعديل بالـ Velcro — يناسب مختلف القياسات بكل راحة وسهولة
         </div>
 
         <a href="#order-form" class="cta-btn" id="heroCta">اطلبي الآن — 179 درهم</a>
@@ -210,25 +214,25 @@
       <p class="video-caption">نظرة حقيقية على جودة القماش الشبكي جيد التهوية وسهولة ضبط المقاس المرن بالـ Velcro لثبات مريح طوال اليوم.</p>
     </section>
 
-    <!-- 3. Benefits Card (During Pregnancy & Postpartum) -->
+    <!-- 3. Benefits Card (Daily Comfort & Versatile 3-in-1 Design) -->
     <section class="card benefits-card" id="benefits" aria-labelledby="benefitsTitle">
-      <h2 id="benefitsTitle" class="section-title">دعم عملي في كل مرحلة</h2>
+      <h2 id="benefitsTitle" class="section-title">راحة عملية وتصميم مرن 3 في 1</h2>
       <div class="benefits-grid">
         <article class="benefit-box">
-          <h3>أثناء الحمل</h3>
+          <h3>ثبات وخفة في الحركة اليومية</h3>
           <ul>
-            <li>يرفع ثقل البطن بلطف ويخفف الضغط عن أسفل الظهر والحوض أثناء المشي والوقوف.</li>
-            <li>مقاس مرن قابل للتعديل بالـ Velcro يتأقلم مع نمو البطن من الشهر 3 إلى الشهر 9.</li>
-            <li>قماش شبكي جيد التهوية وخفيف يسمح للبشرة بالتنفس دون حرارة أو تعرق.</li>
+            <li>تصميم متوازن يمنحك ثباتاً لطيفاً وإحساساً بالخفة أثناء المشي والوقوف والأنشطة اليومية.</li>
+            <li>مقاس مرن قابل للتعديل بالـ Velcro يتأقلم بسهولة مع مختلف القياسات في كل الأوقات.</li>
+            <li>قماش شبكي جيد التهوية وخفيف يسمح بمرور الهواء لراحة تدوم طوال اليوم.</li>
           </ul>
         </article>
 
         <article class="benefit-box">
-          <h3>بعد الولادة</h3>
+          <h3>نظام 3 قطع قابل للتخصيص</h3>
           <ul>
-            <li>يوفر دعماً لطيفاً لأسفل الظهر وعضلات البطن أثناء الحركة اليومية والعناية بالرضيع.</li>
-            <li>نظام 3 قطع قابل للفصل يسمح لك بارتداء القطعة المناسبة حسب راحتك.</li>
-            <li>قماش شبكي جيد التهوية وناعم على البشرة لارتداء مريح تحت الملابس اليومية.</li>
+            <li>يوفر دعماً ناعماً ومريحاً أثناء الحركة اليومية والعمل المنزلي أو الخروج.</li>
+            <li>نظام 3 قطع قابل للفصل يسمح لك بارتداء القطعة المناسبة حسب راحتك واحتياجك.</li>
+            <li>قماش شبكي ناعم وخفيف يناسب الارتداء المريح تحت الملابس اليومية دون إزعاج.</li>
           </ul>
         </article>
       </div>
@@ -241,15 +245,15 @@
         <li class="step-item">
           <span class="step-num" aria-hidden="true">1</span>
           <div class="step-body">
-            <h3>حزام الظهر العريض</h3>
-            <p>ضعي القطعة الخلفية العريضة على مستوى أسفل الظهر لتوزيع الوزن وتخفيف الشد العضلي.</p>
+            <h3>الحزام الخلفي العريض</h3>
+            <p>ضعي القطعة الخلفية العريضة بشكل مريح لتوزيع الثبات بتوازن طوال اليوم.</p>
           </div>
         </li>
         <li class="step-item">
           <span class="step-num" aria-hidden="true">2</span>
           <div class="step-body">
-            <h3>حامل أسفل البطن (ضبط بالـ Velcro)</h3>
-            <p>ثبّتي الدعامة السفلية تحت البطن واضبطيها بسهولة بالـ Velcro للحصول على مقاس مرن ومريح.</p>
+            <h3>القطعة السفلية المرنة (ضبط بالـ Velcro)</h3>
+            <p>ثبّتي القطعة السفلية واضبطيها بسهولة بالـ Velcro للحصول على مقاس مرن ومريح.</p>
           </div>
         </li>
         <li class="step-item">
@@ -266,7 +270,7 @@
     <section class="card order-card" id="order-form" aria-labelledby="orderTitle">
       <h2 id="orderTitle" class="section-title">اطلبي الآن — الدفع عند الاستلام</h2>
       <div class="size-note-banner">
-        مقاس مرن قابل للتعديل بالـ Velcro (من الشهر 3 إلى الشهر 9 وبعد الولادة)
+        مقاس مرن قابل للتعديل بالـ Velcro — يناسب مختلف القياسات بكل سهولة
       </div>
 
       <form id="codForm" novalidate>
@@ -468,27 +472,27 @@
             <span class="faq-icon" aria-hidden="true">+</span>
           </button>
           <div class="faq-a">
-            لا داعي للقلق بشأن المقاس؛ الحزام يأتي بمقاس مرن قابل للتعديل بالـ Velcro يتكيف بسهولة مع نمو البطن من الشهر 3 إلى الشهر 9 وحتى بعد الولادة.
+            لا داعي للقلق بشأن المقاس؛ الحزام يأتي بمقاس مرن قابل للتعديل بالـ Velcro يتكيف بسهولة مع مختلف القياسات بكل راحة ومرونة.
           </div>
         </div>
 
         <div class="faq-item">
           <button type="button" class="faq-q" aria-expanded="false">
-            <span>هل يسبب الحزام حرارة أو تعرقاً تحت الملابس؟</span>
+            <span>هل الحزام مريح وخفيف تحت الملابس اليومية؟</span>
             <span class="faq-icon" aria-hidden="true">+</span>
           </button>
           <div class="faq-a" hidden>
-            لا، الحزام مصنوع من قماش شبكي جيد التهوية وخفيف الوزن يسمح بمرور الهواء ويوفر راحة طوال اليوم دون إزعاج.
+            نعم، الحزام مصنوع من قماش شبكي جيد التهوية وخفيف الوزن يسمح بمرور الهواء ويوفر راحة طوال اليوم دون إزعاج.
           </div>
         </div>
 
         <div class="faq-item">
           <button type="button" class="faq-q" aria-expanded="false">
-            <span>هل الحزام آمن على الجنين ولا يضغط على البطن؟</span>
+            <span>هل يسهل ارتداؤه وتعديله يومياً؟</span>
             <span class="faq-icon" aria-hidden="true">+</span>
           </button>
           <div class="faq-a" hidden>
-            نعم، تصميمه يرفع ثقل البطن بلطف من الأسفل ويوزعه بالتساوي على الظهر والحوض دون أي ضغط مباشر على الجنين.
+            نعم، تصميمه المكوّن من 3 قطع مع شريط الـ Velcro يتيح لك ضبطه وتعديله في ثوانٍ حسب راحتك أثناء المشي أو الجلوس.
           </div>
         </div>
 

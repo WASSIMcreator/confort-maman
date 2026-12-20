@@ -1457,7 +1457,7 @@
         }
       };
 
-      var sizeNote = 'مقاس مرن قابل للتعديل بالـ Velcro (من الشهر 3 إلى الشهر 9 وبعد الولادة)';
+      var sizeNote = 'مقاس مرن قابل للتعديل بالـ Velcro (يناسب مختلف القياسات)';
       var payload = {
         product: 'confort_maman',
         id: eventId,
