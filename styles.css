@@ -395,6 +395,9 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 
 /* 6. Video Demo Card */
 .video-card { margin-top: 14px; }
+.video-card--hero { margin-top: 0; margin-bottom: 14px; padding: 10px; }
+.gallery-card { margin-top: 14px; }
+.gallery-card .carousel { margin-bottom: 0; }
 .section-title { margin: 0 0 12px; color: var(--heading); font: 800 18px/1.35 var(--font); }
 .video-frame { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #1B1816; border: 1px solid var(--border); }
 .demo-video { display: block; width: 100%; height: 100%; object-fit: cover; }
