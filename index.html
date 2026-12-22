@@ -5,6 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="format-detection" content="telephone=no">
   <meta name="theme-color" content="#2E7D5B">
+
+  <!-- Priority Preconnect for Meta Pixel (fires PageView as early as possible on 4G) -->
+  <link rel="preconnect" href="https://connect.facebook.net" crossorigin>
+  <link rel="preconnect" href="https://www.facebook.com" crossorigin>
+  <link rel="dns-prefetch" href="https://connect.facebook.net">
+
+  <!-- Meta Pixel (1521469313162842 — fires immediately at top of <head>; disabled on ?test=1, localhost & preview subdomains) -->
+  <script>
+    (function () {
+      var PIXEL_ID = '1521469313162842';
+      var host = (window.location.hostname || '').toLowerCase();
+      if (!host || host === 'localhost' || host === '127.0.0.1' || /^[a-f0-9]{8}\./.test(host)) return;
+      if (/[?&]test=1(?:&|$)/i.test(window.location.search || '')) return;
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+      n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+      n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+      t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+      document,'script','https://connect.facebook.net/en_US/fbevents.js');
+      fbq('init', PIXEL_ID);
+      fbq('track', 'PageView');
+      fbq('track', 'ViewContent', {
+        content_ids: ['confort-maman-3in1'],
+        content_name: 'Confort Maman 3-in-1',
+        content_type: 'product',
+        value: 179,
+        currency: 'MAD'
+      });
+    })();
+  </script>
+
   <title>Confort Maman™ | حزام الدعم المريح للأمهات 3 في 1 — 179 درهم (توصيل مجاني والدفع عند الاستلام)</title>
   <meta name="description" content="حزام الدعم المريح للأمهات 3 في 1 من Confort Maman™ — قماش شبكي جيد التهوية ومقاس مرن قابل للتعديل بالـ Velcro لراحة وثبات لطيف طوال اليوم. 179 درهم مع توصيل مجاني والدفع عند الاستلام لجميع مدن المغرب.">
 
@@ -29,43 +59,28 @@
   <link rel="stylesheet" href="./styles.css">
   <script src="./app.js" defer></script>
 
-  <!-- Meta Pixel (1521469313162842 — production domains only, auto-disabled on ?test=1 & preview URLs) -->
-  <script>
-    (function () {
-      var PIXEL_ID = '1521469313162842';
-      var ALLOWED_HOSTS = ['cm-store-ma.pages.dev', 'confort-maman.pages.dev'];
-      if (ALLOWED_HOSTS.indexOf((window.location.hostname || '').toLowerCase()) === -1) return;
-      if (/[?&]test=1(?:&|$)/i.test(window.location.search || '')) return;
-      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-      n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-      n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-      t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-      document,'script','https://connect.facebook.net/en_US/fbevents.js');
-      fbq('init', PIXEL_ID);
-      fbq('track', 'PageView');
-      fbq('track', 'ViewContent', {
-        content_ids: ['confort-maman-3in1'],
-        content_name: 'Confort Maman 3-in-1',
-        content_type: 'product',
-        value: 179,
-        currency: 'MAD'
-      });
-    })();
-  </script>
-
-  <!-- Microsoft Clarity (Project: Comfort mama — production domains only, auto-disabled on ?test=1) -->
+  <!-- Microsoft Clarity (deferred until window load so it never competes with Meta Pixel on 4G) -->
   <script type="text/javascript">
-    (function(c,l,a,r,i,t,y){
-      var ALLOWED_HOSTS = ['cm-store-ma.pages.dev', 'confort-maman.pages.dev'];
-      if (ALLOWED_HOSTS.indexOf((window.location.hostname || '').toLowerCase()) === -1) return;
+    (function () {
+      var host = (window.location.hostname || '').toLowerCase();
+      if (!host || host === 'localhost' || host === '127.0.0.1' || /^[a-f0-9]{8}\./.test(host)) return;
       if (/[?&]test=1(?:&|$)/i.test(window.location.search || '')) return;
-      c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-      t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-      y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-    })(window, document, "clarity", "script", "zsn7311lkh");
+      function loadClarity() {
+        if (window.__clarityLoaded) return;
+        window.__clarityLoaded = true;
+        (function(c,l,a,r,i,t,y){
+          c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+          t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+          y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "zsn7311lkh");
+      }
+      if (document.readyState === 'complete') { loadClarity(); }
+      else { window.addEventListener('load', loadClarity, { once: true }); setTimeout(loadClarity, 2500); }
+    })();
   </script>
 </head>
 <body>
+  <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1521469313162842&ev=PageView&noscript=1" alt=""></noscript>
   <!-- Top Announcement Bar -->
   <div class="top-bar">التوصيل مجاني لجميع مدن المغرب • الدفع عند الاستلام</div>
 
@@ -93,7 +108,7 @@
             muted
             playsinline
             webkit-playsinline
-            preload="metadata"
+            preload="none"
             width="854"
             height="480"
             poster="./assets/video-poster.webp"
